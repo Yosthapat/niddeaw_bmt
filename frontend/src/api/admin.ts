@@ -1,6 +1,7 @@
 import { ApiError, request, requestBlob } from './client'
 import type {
   Admin,
+  LogoMode,
   LogoPreview,
   PreorderTally,
   ShopRevenue,
@@ -502,17 +503,19 @@ export async function getAllSponsors(): Promise<Sponsor[]> {
   return request('/api/admin/sponsors')
 }
 
-export async function previewSponsorLogo(file: File): Promise<LogoPreview> {
+export async function previewSponsorLogo(file: File, mode: LogoMode = 'shape'): Promise<LogoPreview> {
   const formData = new FormData()
   formData.append('file', file)
+  formData.append('mode', mode)
   return request('/api/admin/sponsors/logo-preview', { method: 'POST', body: formData })
 }
 
-export async function createSponsor(name: string, href: string, file: File): Promise<Sponsor> {
+export async function createSponsor(name: string, href: string, file: File, mode: LogoMode = 'shape'): Promise<Sponsor> {
   const formData = new FormData()
   formData.append('name', name)
   if (href.trim()) formData.append('href', href.trim())
   formData.append('file', file)
+  formData.append('mode', mode)
   return request('/api/admin/sponsors', { method: 'POST', body: formData })
 }
 
@@ -523,9 +526,10 @@ export async function updateSponsor(
   return request(`/api/admin/sponsors/${id}`, { method: 'PATCH', body: JSON.stringify(payload) })
 }
 
-export async function replaceSponsorLogo(id: string, file: File): Promise<Sponsor> {
+export async function replaceSponsorLogo(id: string, file: File, mode: LogoMode = 'shape'): Promise<Sponsor> {
   const formData = new FormData()
   formData.append('file', file)
+  formData.append('mode', mode)
   return request(`/api/admin/sponsors/${id}/logo`, { method: 'POST', body: formData })
 }
 
@@ -857,6 +861,66 @@ export async function deleteCreditPackage(id: string): Promise<void> {
 
 export async function getCreditSummary(): Promise<CreditSummary> {
   return request('/api/admin/credit/summary')
+}
+
+/** One Niddeaw Pass bought. Mirrors backend models/niddeaw_pass.py PassSale. */
+export interface PassSale {
+  id: string
+  player_id: string
+  nickname: string
+  member_code: string
+  avatar_url: string | null
+  starts_at: string
+  ends_at: string
+  credits: number
+  created_at: string
+  /** the one running now */
+  running: boolean
+  /** which pass in the member's unbroken run (1 = a fresh start) */
+  in_a_row: number
+}
+
+/** Niddeaw Pass for the admin. Paid with credit, whose cash was counted
+ *  when it was topped up: none of it is income on top of that. */
+export interface PassAdmin {
+  holders: number
+  month_count: number
+  month_credits: number
+  total_count: number
+  total_credits: number
+  latest_at: string | null
+  /** newest first */
+  sales: PassSale[]
+  /** newest first, Bangkok days */
+  daily: { date: string; count: number; credits: number }[]
+}
+
+export async function getPassAdmin(): Promise<PassAdmin> {
+  return request('/api/admin/credit/passes')
+}
+
+// The newest pass this browser's admin has looked at, so the dashboard can
+// say how many came in since.
+const PASS_SEEN_KEY = 'niddeaw_admin_pass_seen'
+export function passSeenAt(): string | null {
+  try {
+    return localStorage.getItem(PASS_SEEN_KEY)
+  } catch {
+    return null
+  }
+}
+export function markPassesSeen(latest: string | null): void {
+  if (!latest) return
+  try {
+    localStorage.setItem(PASS_SEEN_KEY, latest)
+  } catch {
+    // private mode: the dot just stays
+  }
+}
+/** Passes bought after the last look (all of them if never looked). */
+export function unseenPasses(data: PassAdmin, seen: string | null = passSeenAt()): number {
+  const since = seen ? Date.parse(seen) : 0
+  return data.sales.filter((s) => Date.parse(s.created_at) > since).length
 }
 
 // --- slip QR checks (backend services/slip_check.py) -------------------------
