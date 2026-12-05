@@ -413,6 +413,7 @@ export default {
     amountToTransfer: 'Amount to transfer',
   },
   revenue: {
+    investmentApart: 'Investment (not in the profit)',
     runningCost: 'Running cost (dividends apart)',
     runningProfit: 'Operating profit',
     runningLoss: 'Operating loss',

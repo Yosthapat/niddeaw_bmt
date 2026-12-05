@@ -411,6 +411,7 @@ export default {
     amountToTransfer: 'ยอดที่ต้องโอน',
   },
   revenue: {
+    investmentApart: 'เงินลงทุน (ไม่นับในกำไร)',
     runningCost: 'รายจ่ายดำเนินงาน (ไม่รวมปันผล)',
     runningProfit: 'กำไรดำเนินงาน',
     runningLoss: 'ขาดทุนดำเนินงาน',

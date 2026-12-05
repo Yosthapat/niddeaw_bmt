@@ -114,6 +114,10 @@ const incomeLoading = ref(true)
 const incomeLoadError = ref<string | null>(null)
 
 const otherIncomeTotal = computed(() => otherIncome.value.reduce((sum, i) => sum + i.amount, 0))
+// Money owners put in is not earned: left out of the operating profit
+// (sponsor and other income stay in it).
+const investment = computed(() => otherIncome.value.filter((i) => i.source === 'investment').reduce((sum, i) => sum + i.amount, 0))
+const operating = computed(() => grandTotal.value - investment.value - runningCost.value)
 const grandTotal = computed(() => billingTotal.value + shopTotal.value + creditTotal.value + otherIncomeTotal.value)
 
 function sourceLabel(source: IncomeSource): string {
@@ -348,10 +352,14 @@ onMounted(async () => {
         <dl class="grid grid-cols-[1fr_auto] gap-x-3 gap-y-1 text-sm">
           <dt class="text-white/60">{{ t('revenue.runningCost') }}</dt>
           <dd class="text-right font-display">{{ money(runningCost) }}</dd>
-          <dt class="font-medium">{{ grandTotal - runningCost >= 0 ? t('revenue.runningProfit') : t('revenue.runningLoss') }}</dt>
-          <dd class="text-right font-display text-lg font-bold" :class="grandTotal - runningCost >= 0 ? 'text-status-success' : 'text-status-error'">
-            {{ grandTotal - runningCost >= 0 ? '+' : '' }}{{ money(grandTotal - runningCost) }}
+          <dt class="font-medium">{{ operating >= 0 ? t('revenue.runningProfit') : t('revenue.runningLoss') }}</dt>
+          <dd class="text-right font-display text-lg font-bold" :class="operating >= 0 ? 'text-status-success' : 'text-status-error'">
+            {{ operating >= 0 ? '+' : '' }}{{ money(operating) }}
           </dd>
+          <template v-if="investment > 0">
+            <dt class="text-white/45">{{ t('revenue.investmentApart') }}</dt>
+            <dd class="text-right text-white/55">{{ money(investment) }}</dd>
+          </template>
           <template v-if="dividends > 0">
             <dt class="text-white/45">{{ t('revenue.dividendsPaid') }}</dt>
             <dd class="text-right text-white/55">{{ money(dividends) }}</dd>
