@@ -3,7 +3,7 @@ import { computed, onMounted, reactive, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import * as adminApi from '@/api/admin'
 import { useConfirmDialog } from '@/composables/useConfirmDialog'
-import type { DailyRevenue, IncomeSource, OtherIncome, ShopRevenue } from '@/types'
+import type { DailyRevenue, Expense, IncomeSource, OtherIncome, ShopRevenue } from '@/types'
 import type { CreditSummary, PassAdmin } from '@/api/admin'
 import { compressImage } from '@/utils/imageCompression'
 import ReceiptThumb from '@/components/admin/ReceiptThumb.vue'
@@ -45,6 +45,11 @@ const creditFailed = ref(false)
 const creditTotal = computed(() => (credit.value ? credit.value.cash_in - credit.value.cash_out : 0))
 // Niddeaw Pass, bought with credit: its cash is already in creditTotal
 const passes = ref<PassAdmin | null>(null)
+// What running the club cost, and the dividends paid out apart from it:
+// profit is money in less the running cost, never less the dividends.
+const expenses = ref<Expense[] | null>(null)
+const dividends = computed(() => (expenses.value ?? []).filter((e) => e.category === 'dividend').reduce((n, e) => n + e.amount, 0))
+const runningCost = computed(() => (expenses.value ?? []).reduce((n, e) => n + e.amount, 0) - dividends.value)
 
 /** One row per day that had either: the night's bills, the shop's
  * confirmed + delivered orders, or both. Newest first. */
@@ -85,6 +90,10 @@ async function load(): Promise<void> {
         credit.value = null
         creditFailed.value = true
       },
+    )
+    void adminApi.getExpenses().then(
+      (e) => (expenses.value = e),
+      () => (expenses.value = null),
     )
     // passes are shown beside the money, never added to it
     void adminApi.getPassAdmin().then(
@@ -331,6 +340,23 @@ onMounted(async () => {
           <p class="text-xs tracking-wide text-white/40 uppercase">{{ t('revenue.fromOtherIncome') }}</p>
           <p class="mt-1 font-display text-base font-bold sm:text-xl">{{ money(otherIncomeTotal) }}</p>
         </div>
+      </div>
+
+      <!-- profit from running the club: money in less the running cost;
+           dividends paid out are named apart, not taken off it -->
+      <div v-if="expenses" class="hud-panel mt-2.5 border border-brand-pink/20 bg-brand-surface p-3">
+        <dl class="grid grid-cols-[1fr_auto] gap-x-3 gap-y-1 text-sm">
+          <dt class="text-white/60">{{ t('revenue.runningCost') }}</dt>
+          <dd class="text-right font-display">{{ money(runningCost) }}</dd>
+          <dt class="font-medium">{{ grandTotal - runningCost >= 0 ? t('revenue.runningProfit') : t('revenue.runningLoss') }}</dt>
+          <dd class="text-right font-display text-lg font-bold" :class="grandTotal - runningCost >= 0 ? 'text-status-success' : 'text-status-error'">
+            {{ grandTotal - runningCost >= 0 ? '+' : '' }}{{ money(grandTotal - runningCost) }}
+          </dd>
+          <template v-if="dividends > 0">
+            <dt class="text-white/45">{{ t('revenue.dividendsPaid') }}</dt>
+            <dd class="text-right text-white/55">{{ money(dividends) }}</dd>
+          </template>
+        </dl>
       </div>
 
       <!-- Niddeaw Pass: what was bought with credit, beside the money -->

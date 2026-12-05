@@ -36,6 +36,8 @@ const loadError = ref<string | null>(null)
 const selectedMonthSummary = computed(
   () => summary.value.find((s) => s.month === selectedMonth.value) ?? null,
 )
+// Dividends paid out that month: shown apart from the running cost.
+const monthDividend = computed(() => selectedMonthSummary.value?.by_category.dividend ?? 0)
 
 
 function categoryLabel(category: ExpenseCategory): string {
@@ -304,6 +306,13 @@ async function saveEdit(expense: Expense): Promise<void> {
           {{ money(selectedMonthSummary?.total_amount ?? 0) }}
         </span>
       </div>
+      <!-- dividends aren't the cost of running the club: the running cost apart -->
+      <dl v-if="monthDividend > 0" class="mt-1.5 grid grid-cols-[1fr_auto] gap-x-3 gap-y-0.5 text-sm">
+        <dt class="text-white/60">{{ t('expenses.running') }}</dt>
+        <dd class="text-right font-semibold">{{ money((selectedMonthSummary?.total_amount ?? 0) - monthDividend) }}</dd>
+        <dt class="text-white/45">{{ t('expenses.dividendApart') }}</dt>
+        <dd class="text-right text-white/60">{{ money(monthDividend) }}</dd>
+      </dl>
       <div v-if="selectedMonthSummary" class="mt-2 flex flex-wrap gap-2 text-xs">
         <span
           v-for="cat in CATEGORIES.filter((c) => selectedMonthSummary?.by_category[c])"
@@ -492,7 +501,10 @@ async function saveEdit(expense: Expense): Promise<void> {
             @click="selectedMonth = s.month"
           >
             <span>{{ formatMonth(s.month, locale) }}</span>
-            <span class="font-semibold">{{ money(s.total_amount) }}</span>
+            <span class="text-right">
+              <span class="font-semibold">{{ money(s.total_amount - (s.by_category.dividend ?? 0)) }}</span>
+              <span v-if="s.by_category.dividend" class="block text-[11px] text-white/45">{{ t('expenses.plusDividend', { amount: money(s.by_category.dividend) }) }}</span>
+            </span>
           </button>
         </li>
       </ul>
