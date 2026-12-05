@@ -931,6 +931,7 @@ export default {
     currentQr: 'Current QR',
   },
   dashboard: {
+    dividendApart: 'Dividends (not counted as spending)',
     passHolders: '{n} holding a Pass',
     passMonth: '{n} sold this month ({credits} credits)',
     passNew: '{n} new',

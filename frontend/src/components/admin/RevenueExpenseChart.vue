@@ -31,6 +31,12 @@
 // shop's share is named in the readout (slot 3, aqua, as on the shop page)
 // rather than drawn as a third line. The profit / loss wash is a 14% tint of
 // the status colors, and always comes with its word in the readout.
+//
+// Dividends paid to the club's owners are not an expense of running it:
+// counted as one, a month that paid out its profit reads as a loss. They
+// are left out of the money-out line and the profit, and named apart in
+// the readout. (The balance donut below still takes them off the account:
+// the money did leave it.)
 import SlidePill from '@/components/common/SlidePill.vue'
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -75,6 +81,8 @@ interface Bar {
   /** baht taken for club credit (less any paid back) */
   credit: number
   expense: number
+  /** dividends paid out: shown apart, never in expense or profit */
+  dividend: number
 }
 
 /** "2026-09-11" -> the bucket it belongs to at this period. */
@@ -115,9 +123,11 @@ const bars = computed<Bar[]>(() => {
     creditBy.set(key, (creditBy.get(key) ?? 0) + day.cash)
   }
   const expenseBy = new Map<string, number>()
+  const dividendBy = new Map<string, number>()
   for (const expense of expenses.value) {
     const key = bucketKey(expense.expense_date, p)
-    expenseBy.set(key, (expenseBy.get(key) ?? 0) + expense.amount)
+    const into = expense.category === 'dividend' ? dividendBy : expenseBy
+    into.set(key, (into.get(key) ?? 0) + expense.amount)
   }
   return Array.from(new Set([...revenueBy.keys(), ...shopBy.keys(), ...creditBy.keys(), ...expenseBy.keys()]))
     .sort()
@@ -129,6 +139,7 @@ const bars = computed<Bar[]>(() => {
       shop: shopBy.get(key) ?? 0,
       credit: creditBy.get(key) ?? 0,
       expense: expenseBy.get(key) ?? 0,
+      dividend: dividendBy.get(key) ?? 0,
     }))
 })
 
@@ -445,6 +456,10 @@ const net = computed(() => totalRevenue.value - totalExpense.value)
             <span class="h-2 w-2 rounded-full" :style="{ backgroundColor: EXPENSE_COLOR }" />{{ t('dashboard.expense') }}
           </dt>
           <dd class="text-right font-mono text-white/90">{{ formatBaht(shownBar.expense) }}</dd>
+          <template v-if="shownBar.dividend > 0">
+            <dt class="pl-3.5 text-white/45">{{ t('dashboard.dividendApart') }}</dt>
+            <dd class="text-right font-mono text-white/45">{{ formatBaht(shownBar.dividend) }}</dd>
+          </template>
         </dl>
         <div class="mt-1.5 flex items-baseline justify-between gap-4 border-t border-white/10 pt-1.5">
           <span class="font-medium text-white/75">

@@ -928,6 +928,7 @@ export default {
     currentQr: 'QR ปัจจุบัน',
   },
   dashboard: {
+    dividendApart: 'ปันผล (ไม่นับเป็นรายจ่าย)',
     passHolders: 'ถือ Pass {n} คน',
     passMonth: 'เดือนนี้ขาย {n} ใบ ({credits} เครดิต)',
     passNew: 'ซื้อใหม่ {n}',
