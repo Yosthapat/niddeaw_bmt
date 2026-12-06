@@ -411,6 +411,11 @@ export default {
     amountToTransfer: 'ยอดที่ต้องโอน',
   },
   revenue: {
+    investmentApart: 'เงินลงทุน (ไม่นับในกำไร)',
+    runningCost: 'รายจ่ายดำเนินงาน (ไม่รวมปันผล)',
+    runningProfit: 'กำไรดำเนินงาน',
+    runningLoss: 'ขาดทุนดำเนินงาน',
+    dividendsPaid: 'ปันผลที่จ่ายไป',
     passLine: 'เดือนนี้ขาย {month} ใบ · {credits} เครดิต · ถือ Pass อยู่ {holders} คน',
     passNote: 'ทั้งหมด {n} ใบ ({credits} เครดิต) · จ่ายด้วยเครดิต เงินนับรวมใน "เติมเครดิต" แล้ว ไม่บวกซ้ำ',
     passDay: 'Pass {n} ใบ · {credits} เครดิต (จ่ายด้วยเครดิต)',
@@ -928,6 +933,7 @@ export default {
     currentQr: 'QR ปัจจุบัน',
   },
   dashboard: {
+    dividendApart: 'ปันผล (ไม่นับเป็นรายจ่าย)',
     passHolders: 'ถือ Pass {n} คน',
     passMonth: 'เดือนนี้ขาย {n} ใบ ({credits} เครดิต)',
     passNew: 'ซื้อใหม่ {n}',
@@ -1145,6 +1151,9 @@ export default {
     empty: 'ยังไม่มีกิจกรรม',
   },
   expenses: {
+    running: 'รายจ่ายดำเนินงาน',
+    dividendApart: 'ปันผล (แยก ไม่นับเป็นรายจ่าย)',
+    plusDividend: '+ ปันผล {amount}',
     prevMonth: 'เดือนก่อน',
     nextMonth: 'เดือนถัดไป',
     paidByRequired: 'เลือกก่อนว่าใครเป็นคนจ่าย',

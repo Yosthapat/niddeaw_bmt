@@ -413,6 +413,11 @@ export default {
     amountToTransfer: 'Amount to transfer',
   },
   revenue: {
+    investmentApart: 'Investment (not in the profit)',
+    runningCost: 'Running cost (dividends apart)',
+    runningProfit: 'Operating profit',
+    runningLoss: 'Operating loss',
+    dividendsPaid: 'Dividends paid',
     passLine: '{month} sold this month · {credits} credits · {holders} holding one',
     passNote: '{n} in all ({credits} credits) · paid with credit, already in "Credit top-ups" — not added again',
     passDay: 'Pass {n} · {credits} credits (paid with credit)',
@@ -931,6 +936,7 @@ export default {
     currentQr: 'Current QR',
   },
   dashboard: {
+    dividendApart: 'Dividends (not counted as spending)',
     passHolders: '{n} holding a Pass',
     passMonth: '{n} sold this month ({credits} credits)',
     passNew: '{n} new',
@@ -1148,6 +1154,9 @@ export default {
     empty: 'No activity yet',
   },
   expenses: {
+    running: 'Running cost',
+    dividendApart: 'Dividends (apart, not spending)',
+    plusDividend: '+ dividends {amount}',
     prevMonth: 'Previous month',
     nextMonth: 'Next month',
     paidByRequired: 'Choose who paid first',
