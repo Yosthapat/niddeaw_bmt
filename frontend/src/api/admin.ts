@@ -812,6 +812,8 @@ export interface CreditSummary {
   cash_in: number
   cash_out: number
   outstanding: number
+  /** what the credit still held was bought for, in baht: not yet earned */
+  outstanding_baht: number
   pending_topups: number
   daily: { date: string; cash: number }[]
 }

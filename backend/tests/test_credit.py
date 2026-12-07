@@ -218,6 +218,9 @@ def test_balances_and_summary_for_the_admin(client: TestClient, db: MiniSupabase
     # Cash that moved: 4,500 + 300 in, 100 back out; the 50 goodwill moved none.
     assert (s["cash_in"], s["cash_out"], s["outstanding"]) == (4800, 100, 5250)
     assert sum(d["cash"] for d in s["daily"]) == 4700
+    # 5,300 credits were sold for 4,800 baht; the 5,250 still held were
+    # bought at that average.
+    assert s["outstanding_baht"] == round(5250 * 4800 / 5300, 2)
 
 
 def test_packages_can_be_managed(client: TestClient, db: MiniSupabase) -> None:
