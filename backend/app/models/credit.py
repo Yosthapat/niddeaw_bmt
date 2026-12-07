@@ -144,11 +144,14 @@ class CreditDay(BaseModel):
 class CreditSummary(BaseModel):
     """For the dashboard. cash_in is baht received for credit (top-ups and
     cash an admin took), cash_out what was paid back; outstanding is credit
-    members still hold — money in the account that is still theirs."""
+    members still hold — money in the account that is still theirs —
+    and outstanding_baht what that credit was bought for, in baht: income
+    not yet earned, which the profit leaves out."""
 
     cash_in: float
     cash_out: float
     outstanding: int
+    outstanding_baht: float
     pending_topups: int
     daily: list[CreditDay]
 
