@@ -98,6 +98,41 @@ def _mask(image: Image.Image) -> Image.Image:
     return ImageChops.multiply(ramp, alpha)
 
 
+def _in_rows(
+    parts: list[tuple[list[int], int, int, int, int]],
+) -> list[tuple[list[int], int, int, int, int]]:
+    """The small pieces in a row of three or more: side by side, at about
+    the same height and size, close together, like the letters of a tagline.
+    A background that is nothing but specks has none."""
+    if not 3 <= len(parts) <= 3000:
+        return []
+    parent = list(range(len(parts)))
+
+    def root(i: int) -> int:
+        while parent[i] != i:
+            parent[i] = parent[parent[i]]
+            i = parent[i]
+        return i
+
+    for i, (_, ax0, ay0, ax1, ay1) in enumerate(parts):
+        ha = ay1 - ay0 + 1
+        for j in range(i + 1, len(parts)):
+            _, bx0, by0, bx1, by1 = parts[j]
+            hb = by1 - by0 + 1
+            lo, hi = min(ha, hb), max(ha, hb)
+            if hi > lo * 3:
+                continue
+            if min(ay1, by1) - max(ay0, by0) + 1 < lo * 0.5:
+                continue
+            if max(bx0 - ax1, ax0 - bx1) - 1 > hi * 1.2:
+                continue
+            parent[root(i)] = root(j)
+    size: dict[int, int] = {}
+    for i in range(len(parts)):
+        size[root(i)] = size.get(root(i), 0) + 1
+    return [part for i, part in enumerate(parts) if size[root(i)] >= 3]
+
+
 def _light_mask(image: Image.Image) -> Image.Image:
     """An L image of the parts brighter than the background.
 
@@ -105,8 +140,9 @@ def _light_mask(image: Image.Image) -> Image.Image:
     along the edges (transparent counts as dark); on a white page, the light
     areas that touch the edge are the page and are dropped. Bright specks of a
     textured background are dropped by keeping only connected bright areas
-    big enough to be lettering; shaded strokes are closed up, and a soft
-    edge allowed just outside them.
+    big enough to be lettering, or smaller ones that line up in a row of
+    three or more like a tagline (grit lies scattered, not in lines); shaded
+    strokes are closed up, and a soft edge allowed just outside them.
     """
     alpha = image.getchannel("A")
     lum = ImageChops.multiply(image.convert("L"), alpha)
@@ -128,6 +164,7 @@ def _light_mask(image: Image.Image) -> Image.Image:
     min_area = max(12, round(n * LIGHT_MIN_AREA_SHARE))
     seen = bytearray(n)
     keep = bytearray(n)
+    small: list[tuple[list[int], int, int, int, int]] = []
     for start in range(n):
         if seen[start] or bright[start] < cut:
             continue
@@ -135,19 +172,28 @@ def _light_mask(image: Image.Image) -> Image.Image:
         queue = deque([start])
         comp = []
         touches_edge = False
+        x0, y0, x1, y1 = w, h, 0, 0
         while queue:
             p = queue.popleft()
             comp.append(p)
-            x = p % w
+            y, x = divmod(p, w)
+            x0, x1, y0, y1 = min(x0, x), max(x1, x), min(y0, y), max(y1, y)
             if x in (0, w - 1) or p < w or p >= n - w:
                 touches_edge = True
             for q in (p - 1 if x else -1, p + 1 if x < w - 1 else -1, p - w, p + w):
                 if 0 <= q < n and not seen[q] and bright[q] >= cut:
                     seen[q] = 1
                     queue.append(q)
-        if len(comp) >= min_area and not (light_page and touches_edge):
+        if light_page and touches_edge:
+            continue
+        if len(comp) >= min_area:
             for p in comp:
                 keep[p] = 255
+        elif len(comp) >= 4:
+            small.append((comp, x0, y0, x1, y1))
+    for comp, *_ in _in_rows(small):
+        for p in comp:
+            keep[p] = 255
 
     kept = Image.frombytes("L", (w, h), bytes(keep))
     solid = kept.filter(ImageFilter.MaxFilter(3)).filter(ImageFilter.MinFilter(3))

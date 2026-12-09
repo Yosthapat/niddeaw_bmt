@@ -15,7 +15,7 @@ from uuid import uuid4
 
 import pytest
 from fastapi.testclient import TestClient
-from PIL import Image
+from PIL import Image, ImageDraw
 
 from app.security import create_access_token
 from app.services.logo_service import LOGO_MAX_PX, white_silhouette
@@ -288,3 +288,24 @@ def test_reordering_numbers_them_in_the_order_given(
 
 def test_only_an_admin_can_change_sponsors(client: TestClient, supabase_rows: dict[str, Any]) -> None:
     assert client.delete(f"/api/admin/sponsors/{SPONSOR_ID}").status_code == 401
+
+
+def light_tagline_on_grit() -> bytes:
+    """A light wordmark on a dark ground, a tagline of small marks in a row
+    under it, and as many small specks of grit scattered round the edges."""
+    image = Image.new("RGB", (600, 300), (30, 26, 24))
+    draw = ImageDraw.Draw(image)
+    draw.rectangle([150, 60, 449, 139], fill=(245, 240, 230))  # the wordmark
+    for i in range(8):  # the tagline: 4x4 marks, 3 px apart
+        draw.rectangle([200 + i * 7, 200, 203 + i * 7, 203], fill=(235, 228, 210))
+    for x, y in [(20, 20), (560, 30), (40, 260), (520, 250), (300, 270), (100, 160), (500, 170), (80, 100)]:
+        draw.rectangle([x, y, x + 3, y + 3], fill=(235, 228, 210))  # grit, one by one
+    out = io.BytesIO()
+    image.save(out, "PNG")
+    return out.getvalue()
+
+
+def test_light_mode_keeps_a_small_tagline_but_not_scattered_grit() -> None:
+    light = white_silhouette(light_tagline_on_grit(), "light")
+    # the wordmark down to the tagline (with its soft edge); grit would stretch it past 350 wide
+    assert abs(light.width - 300) <= 8 and abs(light.height - 144) <= 8
