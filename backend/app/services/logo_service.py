@@ -102,7 +102,8 @@ def _light_mask(image: Image.Image) -> Image.Image:
     """An L image of the parts brighter than the background.
 
     The cut-off sits just above the brightest of the background, sampled
-    along the edges (transparent counts as dark). Bright specks of a
+    along the edges (transparent counts as dark); on a white page, the light
+    areas that touch the edge are the page and are dropped. Bright specks of a
     textured background are dropped by keeping only connected bright areas
     big enough to be lettering; shaded strokes are closed up, and a soft
     edge allowed just outside them.
@@ -118,6 +119,9 @@ def _light_mask(image: Image.Image) -> Image.Image:
         + [int(px[x, y]) for y in range(0, h, step) for x in (0, w - 1)]  # type: ignore[arg-type]
     )
     cut = max(60, min(200, edge[int(len(edge) * 0.99)] + 15))
+    # A white (or pale) page is itself brighter than the cut-off: anything
+    # light that runs into the edge of the picture is that page, not lettering.
+    light_page = edge[int(len(edge) * 0.99)] + 15 > cut
 
     bright = lum.tobytes()
     n = w * h
@@ -130,15 +134,18 @@ def _light_mask(image: Image.Image) -> Image.Image:
         seen[start] = 1
         queue = deque([start])
         comp = []
+        touches_edge = False
         while queue:
             p = queue.popleft()
             comp.append(p)
             x = p % w
+            if x in (0, w - 1) or p < w or p >= n - w:
+                touches_edge = True
             for q in (p - 1 if x else -1, p + 1 if x < w - 1 else -1, p - w, p + w):
                 if 0 <= q < n and not seen[q] and bright[q] >= cut:
                     seen[q] = 1
                     queue.append(q)
-        if len(comp) >= min_area:
+        if len(comp) >= min_area and not (light_page and touches_edge):
             for p in comp:
                 keep[p] = 255
 

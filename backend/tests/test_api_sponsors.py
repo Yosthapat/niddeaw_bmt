@@ -107,6 +107,27 @@ def light_on_texture() -> bytes:
     return out.getvalue()
 
 
+def dark_badge_on_white() -> bytes:
+    """A JPEG-style logo: a near-black disc with a light wordmark, on a white
+    page. The page is lighter than anything, so it isn't a "light part"."""
+    image = Image.new("RGB", (400, 400), (255, 255, 255))
+    for x in range(400):
+        for y in range(400):
+            if (x - 200) ** 2 + (y - 200) ** 2 <= 180**2:
+                image.putpixel((x, y), (15, 12, 10))
+    for x in range(80, 320):
+        for y in range(170, 230):
+            image.putpixel((x, y), (235, 225, 200))
+    out = io.BytesIO()
+    image.save(out, format="PNG")
+    return out.getvalue()
+
+
+def test_light_mode_on_a_white_page_keeps_only_the_lettering() -> None:
+    light = white_silhouette(dark_badge_on_white(), "light")
+    assert (light.width, light.height) == (240, 60)  # the wordmark, not a white square with a hole
+
+
 def test_light_mode_keeps_the_lettering_and_drops_a_dark_badge() -> None:
     whole = white_silhouette(light_on_dark_badge())
     assert (whole.width, whole.height) == (361, 361)  # the disc, as one white block
