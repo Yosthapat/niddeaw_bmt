@@ -51,9 +51,7 @@ def so_far(supabase: Client, session: dict[str, Any], player_id: UUID) -> tuple[
         .execute()
     )
     games = billing_service.count_games_played(str(player_id), matches)
-    amount = billing_service.compute_amount_calc(
-        games, session["court_fee_per_person"], session["shuttlecock_price_per_game"]
-    )
+    amount = billing_service.night_amount(games, session)
     return games, amount
 
 

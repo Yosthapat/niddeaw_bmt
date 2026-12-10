@@ -78,8 +78,18 @@ function onPaid(bill: LineBill): void {
       </div>
       <dl class="world-card space-y-2.5 p-4 text-[15px]">
         <div class="flex justify-between"><dt>{{ t('lineCheckout.played') }}</dt><dd class="font-display font-bold">{{ t('lineCheckout.games', { n: now.games }) }}</dd></div>
-        <div class="flex justify-between text-white/75"><dt>{{ t('lineCheckout.court') }}</dt><dd>{{ money(now.games > 0 ? now.court_fee : 0) }}</dd></div>
-        <div class="flex justify-between text-white/75"><dt>{{ t('lineCheckout.shuttles', { n: now.games, price: money(now.shuttle_price) }) }}</dt><dd>{{ money(now.games * now.shuttle_price) }}</dd></div>
+        <!-- a buffet night: one price however many games -->
+        <div v-if="now.night?.buffet_price != null" class="flex items-center justify-between text-white/75">
+          <dt class="flex items-center gap-2">
+            <span class="rounded-full bg-[#ffd34d]/18 px-2 py-0.5 text-xs font-semibold text-[#ffd34d]">🍽 {{ t('lineCheckout.buffetTag') }}</span>
+            {{ t('lineCheckout.buffetLine') }}
+          </dt>
+          <dd>{{ money(now.games > 0 ? now.night.buffet_price : 0) }}</dd>
+        </div>
+        <template v-else>
+          <div class="flex justify-between text-white/75"><dt>{{ t('lineCheckout.court') }}</dt><dd>{{ money(now.games > 0 ? now.court_fee : 0) }}</dd></div>
+          <div class="flex justify-between text-white/75"><dt>{{ t('lineCheckout.shuttles', { n: now.games, price: money(now.shuttle_price) }) }}</dt><dd>{{ money(now.games * now.shuttle_price) }}</dd></div>
+        </template>
         <div class="border-t border-white/10" />
         <div class="flex items-baseline justify-between"><dt class="font-medium">{{ t('lineCheckout.total') }}</dt><dd class="font-display text-2xl font-bold text-[#ffd34d]">{{ money(now.amount) }}</dd></div>
       </dl>

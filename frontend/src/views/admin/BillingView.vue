@@ -201,7 +201,15 @@ async function showQr(billing: Billing): Promise<void> {
   }
 }
 
-watch(() => sessionsStore.currentSessionId, refreshBillings)
+// Another night picked, or this night's price adjusted (the server has
+// re-billed its unpaid bills): read the bills again.
+watch(
+  () => {
+    const s = sessionsStore.currentSession
+    return `${sessionsStore.currentSessionId}|${s?.buffet_price ?? ''}|${s?.court_fee_per_person ?? ''}|${s?.shuttlecock_price_per_game ?? ''}`
+  },
+  refreshBillings,
+)
 
 onMounted(async () => {
   await Promise.all([sessionsStore.refresh(), playersStore.ensureLoaded()])

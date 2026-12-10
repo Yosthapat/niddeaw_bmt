@@ -14,6 +14,8 @@ class SessionCreate(BaseModel):
     location: Name
     court_fee_per_person: Baht
     shuttlecock_price_per_game: Baht
+    buffet_price: Baht | None = None
+    """A buffet night at this price, however many games; None: per game."""
 
 
 class SessionUpdate(EditForm):
@@ -22,6 +24,8 @@ class SessionUpdate(EditForm):
     location: Name | None = None
     court_fee_per_person: Baht | None = None
     shuttlecock_price_per_game: Baht | None = None
+    # null turns a buffet night back into a per-game one
+    buffet_price: Baht | None = None
     status: SessionStatus | None = None
 
 
@@ -31,6 +35,8 @@ class Session(BaseModel):
     location: str
     court_fee_per_person: float
     shuttlecock_price_per_game: float
+    buffet_price: float | None = None
+    """A buffet night's one price; None on a per-game night."""
     status: SessionStatus
     created_by: UUID
     created_at: datetime

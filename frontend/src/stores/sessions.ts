@@ -84,6 +84,7 @@ export const useSessionsStore = defineStore('sessions', () => {
     location: string
     court_fee_per_person: number
     shuttlecock_price_per_game: number
+    buffet_price?: number | null
   }): Promise<Session> {
     const session = await adminApi.createSession(input)
     sessions.value.unshift(session)
