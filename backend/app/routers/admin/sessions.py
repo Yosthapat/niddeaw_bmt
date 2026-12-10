@@ -8,7 +8,7 @@ from supabase import Client
 from app.db_utils import rows
 from app.deps import AdminDep, SupabaseDep
 from app.models.session import Session, SessionCreate, SessionUpdate
-from app.services import elo_service, record_service
+from app.services import bill_credit, billing_service, elo_service, record_service
 
 router = APIRouter(prefix="/api/admin/sessions", tags=["admin-sessions"])
 
@@ -45,7 +45,31 @@ def update_session(
     result_rows = rows(result)
     if not result_rows:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Session not found")
+    if PRICING & updates.keys():
+        rebill_unpaid(supabase, result_rows[0], admin.admin_id)
     return Session.model_validate(result_rows[0])
+
+
+PRICING = frozenset({"court_fee_per_person", "shuttlecock_price_per_game", "buffet_price"})
+
+
+def rebill_unpaid(supabase: SupabaseDep, session: dict[str, Any], admin_id: Any) -> None:
+    """The night's price changed (a buffet price adjusted, or the night
+    switched between buffet and per game): bills already written for it
+    and not yet paid follow the new price. Paid bills stay as they were,
+    and an admin's own adjustment on a bill still wins over the price. A
+    bill that came out smaller gives back credit beyond it."""
+    for bill in rows(supabase.table("billings").select("*").eq("session_id", str(session["id"])).execute()):
+        if str(bill["session_id"]) != str(session["id"]) or bill["paid_status"] != "unpaid":
+            continue
+        amount = billing_service.night_amount(int(bill["game_count"]), session)
+        if float(bill["amount_calc"]) == amount:
+            continue
+        saved = rows(
+            supabase.table("billings").update({"amount_calc": amount}).eq("id", str(bill["id"])).execute()
+        )
+        if saved:
+            bill_credit.fit(supabase, saved[0], admin_id=admin_id)
 
 
 @router.delete("/{session_id}", status_code=status.HTTP_204_NO_CONTENT)

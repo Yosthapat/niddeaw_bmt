@@ -263,6 +263,12 @@ export default {
     updating: 'Updating...',
   },
   session: {
+    pricingEdit: 'Tonight\'s price',
+    pricingSave: 'Save price',
+    pricingSaved: 'Price saved · tonight\'s unpaid bills follow it',
+    pricingFailed: 'Couldn\'t save the price',
+    pricingRebill: 'Tonight\'s unpaid bills are worked out again now · paid bills don\'t change · a bill the admin adjusted keeps that amount',
+    perGameNow: 'Per game: court {court} + shuttles {shuttle} / game',
     pricing: 'Tonight is charged',
     pricingPerGame: 'Per game (court + shuttles)',
     pricingBuffet: '🍽 Buffet',

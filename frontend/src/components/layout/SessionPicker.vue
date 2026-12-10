@@ -2,7 +2,7 @@
 import { computed, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useSessionsStore } from '@/stores/sessions'
-import { getClubSettings } from '@/api/admin'
+import { getClubSettings, updateSession } from '@/api/admin'
 import { useConfirmDialog } from '@/composables/useConfirmDialog'
 import { bahtProblem, localToday, MAX_NAME } from '@/utils/limits'
 import { apiErrorMessage } from '@/api/errors'
@@ -53,6 +53,44 @@ const buffetProblem = computed(() => {
   return p ? t(`validation.${p}`) : null
 })
 const money = (n: number): string => `฿${n.toLocaleString('en-US', { maximumFractionDigits: 2 })}`
+
+// Adjusting the picked night's price: buffet at a new price, or back to
+// per game. The night's unpaid bills follow it (the server re-bills them).
+const pricing = ref(false)
+const editBuffet = ref(false)
+const editPrice = ref(250)
+const pricingError = ref<string | null>(null)
+const pricingNote = ref<string | null>(null)
+const savingPrice = ref(false)
+const editProblem = computed(() => {
+  const p = editBuffet.value && bahtProblem(editPrice.value, { allowZero: false })
+  return p ? t(`validation.${p}`) : null
+})
+function openPricing(): void {
+  const s = sessionsStore.currentSession
+  if (!s) return
+  editBuffet.value = s.buffet_price != null
+  editPrice.value = s.buffet_price ?? newBuffetPrice.value
+  pricingError.value = null
+  pricingNote.value = null
+  pricing.value = true
+}
+async function savePricing(): Promise<void> {
+  const s = sessionsStore.currentSession
+  if (!s || editProblem.value) return
+  savingPrice.value = true
+  pricingError.value = null
+  try {
+    await updateSession(s.id, { buffet_price: editBuffet.value ? editPrice.value : null })
+    await sessionsStore.refresh()
+    pricing.value = false
+    pricingNote.value = t('session.pricingSaved')
+  } catch (e) {
+    pricingError.value = apiErrorMessage(e, t('session.pricingFailed'))
+  } finally {
+    savingPrice.value = false
+  }
+}
 
 onMounted(async () => {
   sessionsStore.refresh()
@@ -152,6 +190,55 @@ async function deleteCurrent(): Promise<void> {
     >
       🍽 {{ t('session.buffetChip', { price: money(sessionsStore.currentSession.buffet_price) }) }}
     </span>
+    <button
+      v-if="sessionsStore.currentSession && !pricing"
+      type="button"
+      class="tap rounded-full border border-white/20 px-3 text-xs text-white/75"
+      @click="openPricing"
+    >
+      {{ t('session.pricingEdit') }}
+    </button>
+    <p v-if="pricingNote" class="w-full text-xs text-[#7ff0b4]" role="status">✓ {{ pricingNote }}</p>
+    <!-- the picked night's price: buffet (at what price) or per game -->
+    <form v-if="pricing" class="grid w-full gap-3 border-t border-brand-pink/15 pt-3" novalidate @submit.prevent="savePricing">
+      <div role="radiogroup" :aria-label="t('session.pricing')" class="flex gap-1 rounded-xl bg-white/6 p-1">
+        <button
+          v-for="b in [false, true]"
+          :key="String(b)"
+          type="button"
+          role="radio"
+          :aria-checked="editBuffet === b"
+          class="min-h-11 flex-1 rounded-lg text-sm"
+          :class="editBuffet === b ? 'bg-white font-semibold text-brand-black' : 'text-white/70'"
+          @click="editBuffet = b"
+        >
+          {{ b ? t('session.pricingBuffet') : t('session.pricingPerGame') }}
+        </button>
+      </div>
+      <label v-if="editBuffet" class="flex flex-col gap-1 text-xs text-white/60">
+        {{ t('session.buffetPriceTitle') }}
+        <input
+          v-model.number="editPrice"
+          type="number"
+          inputmode="decimal"
+          min="1"
+          :aria-invalid="!!editProblem"
+          class="min-h-11 rounded-lg border border-brand-pink/25 bg-brand-black px-3 text-sm text-white"
+        />
+        <span v-if="editProblem" class="text-status-error">{{ editProblem }}</span>
+      </label>
+      <p v-else class="text-xs text-white/55">
+        {{ t('session.perGameNow', { court: money(sessionsStore.currentSession?.court_fee_per_person ?? 0), shuttle: money(sessionsStore.currentSession?.shuttlecock_price_per_game ?? 0) }) }}
+      </p>
+      <p class="text-xs text-white/50">{{ t('session.pricingRebill') }}</p>
+      <p v-if="pricingError" class="text-xs text-status-error" role="alert">{{ pricingError }}</p>
+      <div class="flex gap-2">
+        <button type="submit" class="tap flex-1 rounded-full bg-brand-pink px-4 text-sm font-semibold text-brand-black disabled:opacity-50" :disabled="savingPrice">
+          {{ savingPrice ? t('common.saving') : t('session.pricingSave') }}
+        </button>
+        <button type="button" class="tap rounded-full border border-white/20 px-4 text-sm text-white/60" @click="pricing = false">{{ t('common.cancel') }}</button>
+      </div>
+    </form>
 
     <button
       v-if="allowDelete && sessionsStore.currentSession"

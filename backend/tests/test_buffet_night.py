@@ -122,3 +122,19 @@ def test_an_open_night_can_switch_to_buffet_and_back(client: TestClient, db: Min
     assert res.status_code == 200 and res.json()["buffet_price"] == 200
     res = client.patch(f"/api/admin/sessions/{sid}", json={"buffet_price": None}, headers=admin())
     assert res.status_code == 200 and res.json()["buffet_price"] is None
+
+
+def test_adjusting_the_buffet_price_rebills_unpaid_bills_only(client: TestClient, db: MiniSupabase) -> None:
+    sid = night(client, db, buffet_price=250)
+    bills(client, db, sid)
+    paid = next(b for b in db.tables["billings"] if b["player_id"] == pid(db, "Bank"))
+    paid["paid_status"] = "paid"
+    res = client.patch(f"/api/admin/sessions/{sid}", json={"buffet_price": 200}, headers=admin())
+    assert res.status_code == 200, res.text
+    by = {b["player_id"]: b for b in db.tables["billings"]}
+    assert float(by[pid(db, "Ball")]["amount_calc"]) == 200
+    assert float(by[pid(db, "Bank")]["amount_calc"]) == 250  # paid: left alone
+    assert float(by[pid(db, "Mew")]["amount_calc"]) == 0  # played no game
+    # back to per game: 80 + 3 × 29
+    client.patch(f"/api/admin/sessions/{sid}", json={"buffet_price": None}, headers=admin())
+    assert float(next(b for b in db.tables["billings"] if b["player_id"] == pid(db, "Ball"))["amount_calc"]) == 167
