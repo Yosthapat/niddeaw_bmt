@@ -177,20 +177,28 @@ def summary(supabase: Client) -> CreditSummary:
     ledger = [r for r in all_rows(supabase, "credit_ledger", "id, delta, cash, created_at") if r.get("cash") is not None]
     by_day: dict[str, float] = defaultdict(float)
     cash_in = cash_out = 0.0
+    credits_bought = 0
     for r in ledger:
         cash = float(r["cash"])
         signed = cash if int(r["delta"]) > 0 else -cash
         if signed >= 0:
             cash_in += cash
+            credits_bought += int(r["delta"])
         else:
             cash_out += cash
         by_day[_club_date(str(r["created_at"]))] += signed
     balances = all_rows(supabase, "player_credits", "player_id, balance", key="player_id")
     pending = [t for t in all_rows(supabase, "credit_topups", "id, status, slip_url") if t["status"] == "pending" and t.get("slip_url")]
+    outstanding = sum(int(b["balance"]) for b in balances)
+    # What the credit still held was bought for, in baht: at the average a
+    # credit was sold for (packages sell at a discount), or face value when
+    # none has been sold for cash yet.
+    baht_per_credit = cash_in / credits_bought if credits_bought > 0 else 1.0
     return CreditSummary(
         cash_in=round(cash_in, 2),
         cash_out=round(cash_out, 2),
-        outstanding=sum(int(b["balance"]) for b in balances),
+        outstanding=outstanding,
+        outstanding_baht=round(outstanding * baht_per_credit, 2),
         pending_topups=len(pending),
         daily=[CreditDay(date=d, cash=round(v, 2)) for d, v in sorted(by_day.items(), reverse=True)],
     )

@@ -3,7 +3,7 @@ import { computed, onMounted, reactive, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import * as adminApi from '@/api/admin'
 import { useConfirmDialog } from '@/composables/useConfirmDialog'
-import type { DailyRevenue, IncomeSource, OtherIncome, ShopRevenue } from '@/types'
+import type { DailyRevenue, Expense, IncomeSource, OtherIncome, ShopRevenue } from '@/types'
 import type { CreditSummary, PassAdmin } from '@/api/admin'
 import { compressImage } from '@/utils/imageCompression'
 import ReceiptThumb from '@/components/admin/ReceiptThumb.vue'
@@ -45,6 +45,11 @@ const creditFailed = ref(false)
 const creditTotal = computed(() => (credit.value ? credit.value.cash_in - credit.value.cash_out : 0))
 // Niddeaw Pass, bought with credit: its cash is already in creditTotal
 const passes = ref<PassAdmin | null>(null)
+// What running the club cost, and the dividends paid out apart from it:
+// profit is money in less the running cost, never less the dividends.
+const expenses = ref<Expense[] | null>(null)
+const dividends = computed(() => (expenses.value ?? []).filter((e) => e.category === 'dividend').reduce((n, e) => n + e.amount, 0))
+const runningCost = computed(() => (expenses.value ?? []).reduce((n, e) => n + e.amount, 0) - dividends.value)
 
 /** One row per day that had either: the night's bills, the shop's
  * confirmed + delivered orders, or both. Newest first. */
@@ -86,6 +91,10 @@ async function load(): Promise<void> {
         creditFailed.value = true
       },
     )
+    void adminApi.getExpenses().then(
+      (e) => (expenses.value = e),
+      () => (expenses.value = null),
+    )
     // passes are shown beside the money, never added to it
     void adminApi.getPassAdmin().then(
       (p) => (passes.value = p),
@@ -105,6 +114,17 @@ const incomeLoading = ref(true)
 const incomeLoadError = ref<string | null>(null)
 
 const otherIncomeTotal = computed(() => otherIncome.value.reduce((sum, i) => sum + i.amount, 0))
+// Money owners put in is not earned: left out of the operating profit
+// (sponsor and other income stay in it).
+const investment = computed(() => otherIncome.value.filter((i) => i.source === 'investment').reduce((sum, i) => sum + i.amount, 0))
+const operating = computed(() => grandTotal.value - investment.value - runningCost.value)
+// Credit members still hold was paid for but not yet played: the top-up
+// counted it as money in, but until it is used it is still theirs, so it is
+// not profit yet. What is left of the profit to share out is what has been
+// earned less the dividends already paid.
+const creditUnearned = computed(() => credit.value?.outstanding_baht ?? 0)
+const earned = computed(() => operating.value - creditUnearned.value)
+const toShare = computed(() => earned.value - dividends.value)
 const grandTotal = computed(() => billingTotal.value + shopTotal.value + creditTotal.value + otherIncomeTotal.value)
 
 function sourceLabel(source: IncomeSource): string {
@@ -331,6 +351,47 @@ onMounted(async () => {
           <p class="text-xs tracking-wide text-white/40 uppercase">{{ t('revenue.fromOtherIncome') }}</p>
           <p class="mt-1 font-display text-base font-bold sm:text-xl">{{ money(otherIncomeTotal) }}</p>
         </div>
+      </div>
+
+      <!-- profit from running the club: money in less the running cost;
+           dividends paid out are named apart, not taken off it -->
+      <div v-if="expenses" class="hud-panel mt-2.5 border border-brand-pink/20 bg-brand-surface p-3">
+        <dl class="grid grid-cols-[1fr_auto] gap-x-3 gap-y-1 text-sm">
+          <dt class="text-white/60">{{ t('revenue.runningCost') }}</dt>
+          <dd class="text-right font-display">{{ money(runningCost) }}</dd>
+          <dt class="font-medium">{{ operating >= 0 ? t('revenue.runningProfit') : t('revenue.runningLoss') }}</dt>
+          <dd class="text-right font-display text-lg font-bold" :class="operating >= 0 ? 'text-status-success' : 'text-status-error'">
+            {{ operating >= 0 ? '+' : '' }}{{ money(operating) }}
+          </dd>
+          <template v-if="investment > 0">
+            <dt class="text-white/45">{{ t('revenue.investmentApart') }}</dt>
+            <dd class="text-right text-white/55">{{ money(investment) }}</dd>
+          </template>
+          <!-- with credit loaded the dividends come off in the box below -->
+          <template v-if="dividends > 0 && !credit">
+            <dt class="text-white/45">{{ t('revenue.dividendsPaid') }}</dt>
+            <dd class="text-right text-white/55">{{ money(dividends) }}</dd>
+          </template>
+        </dl>
+        <!-- what is left to share: credit not yet played is not profit, and
+             the dividends already paid have come out of it -->
+        <dl v-if="credit" class="mt-2 grid grid-cols-[1fr_auto] gap-x-3 gap-y-1 border-t border-white/10 pt-2 text-sm">
+          <template v-if="creditUnearned > 0">
+            <dt class="text-white/60">{{ t('revenue.creditUnearned', { credits: credit.outstanding.toLocaleString('en-US') }) }}</dt>
+            <dd class="text-right font-display text-[#ffe9a8]">−{{ money(creditUnearned) }}</dd>
+            <dt class="text-white/60">{{ t('revenue.earnedProfit') }}</dt>
+            <dd class="text-right font-display">{{ money(earned) }}</dd>
+          </template>
+          <template v-if="dividends > 0">
+            <dt class="text-white/60">{{ t('revenue.lessDividends') }}</dt>
+            <dd class="text-right font-display">−{{ money(dividends) }}</dd>
+          </template>
+          <dt class="font-medium">{{ toShare >= 0 ? t('revenue.toShare') : t('revenue.overShared') }}</dt>
+          <dd class="text-right font-display text-lg font-bold" :class="toShare >= 0 ? 'text-status-success' : 'text-status-error'">
+            {{ toShare >= 0 ? '+' : '−' }}{{ money(Math.abs(toShare)) }}
+          </dd>
+        </dl>
+        <p v-if="credit && creditUnearned > 0" class="mt-1.5 text-[11px] text-white/40">{{ t('revenue.creditUnearnedNote') }}</p>
       </div>
 
       <!-- Niddeaw Pass: what was bought with credit, beside the money -->

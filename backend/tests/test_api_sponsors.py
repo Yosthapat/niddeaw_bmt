@@ -15,7 +15,7 @@ from uuid import uuid4
 
 import pytest
 from fastapi.testclient import TestClient
-from PIL import Image
+from PIL import Image, ImageDraw
 
 from app.security import create_access_token
 from app.services.logo_service import LOGO_MAX_PX, white_silhouette
@@ -72,6 +72,97 @@ def test_a_transparent_png_keeps_its_own_cut_out() -> None:
 def test_a_huge_logo_is_shrunk_to_what_the_band_draws() -> None:
     logo = white_silhouette(logo_on_white(4000, 1000))
     assert max(logo.width, logo.height) <= LOGO_MAX_PX
+
+
+def light_on_dark_badge() -> bytes:
+    """A transparent PNG: a near-black disc with a light wordmark across it.
+    "shape" turns the whole disc white; "light" keeps only the wordmark."""
+    image = Image.new("RGBA", (400, 400), (0, 0, 0, 0))
+    for x in range(400):
+        for y in range(400):
+            if (x - 200) ** 2 + (y - 200) ** 2 <= 180**2:
+                image.putpixel((x, y), (15, 12, 10, 255))
+    for x in range(80, 320):
+        for y in range(170, 230):
+            image.putpixel((x, y), (235, 225, 200, 255))
+    out = io.BytesIO()
+    image.save(out, format="PNG")
+    return out.getvalue()
+
+
+def light_on_texture() -> bytes:
+    """A light wordmark on dark stone: bright specks scattered over a dark,
+    uneven background, as a photographed or grunge logo has."""
+    image = Image.new("RGB", (600, 400), (40, 40, 40))
+    for i in range(400):  # specks: small bright dots all over, edges included
+        x, y = (i * 97) % 597, (i * 61) % 397
+        for dx in range(2):
+            for dy in range(2):
+                image.putpixel((x + dx, y + dy), (120 + i % 60, 120 + i % 60, 120 + i % 60))
+    for x in range(150, 450):
+        for y in range(160, 240):
+            image.putpixel((x, y), (230, 230, 230))
+    out = io.BytesIO()
+    image.save(out, format="PNG")
+    return out.getvalue()
+
+
+def dark_badge_on_white() -> bytes:
+    """A JPEG-style logo: a near-black disc with a light wordmark, on a white
+    page. The page is lighter than anything, so it isn't a "light part"."""
+    image = Image.new("RGB", (400, 400), (255, 255, 255))
+    for x in range(400):
+        for y in range(400):
+            if (x - 200) ** 2 + (y - 200) ** 2 <= 180**2:
+                image.putpixel((x, y), (15, 12, 10))
+    for x in range(80, 320):
+        for y in range(170, 230):
+            image.putpixel((x, y), (235, 225, 200))
+    out = io.BytesIO()
+    image.save(out, format="PNG")
+    return out.getvalue()
+
+
+def test_light_mode_on_a_white_page_keeps_only_the_lettering() -> None:
+    light = white_silhouette(dark_badge_on_white(), "light")
+    assert (light.width, light.height) == (240, 60)  # the wordmark, not a white square with a hole
+
+
+def test_light_mode_keeps_the_lettering_and_drops_a_dark_badge() -> None:
+    whole = white_silhouette(light_on_dark_badge())
+    assert (whole.width, whole.height) == (361, 361)  # the disc, as one white block
+    light = white_silhouette(light_on_dark_badge(), "light")
+    assert (light.width, light.height) == (240, 60)  # just the wordmark
+    assert Image.open(io.BytesIO(light.png)).getpixel((120, 30))[3] == 255
+
+
+def test_light_mode_drops_the_specks_of_a_textured_background() -> None:
+    whole = white_silhouette(light_on_texture())
+    assert whole.height / whole.width > 0.6  # the specks came along: the whole picture, not the 300x80 wordmark
+    light = white_silhouette(light_on_texture(), "light")
+    # the wordmark, give or take the odd speck touching its edge
+    assert abs(light.width - 300) <= 8 and abs(light.height - 80) <= 8
+
+
+def test_preview_can_keep_only_the_light_parts(client: TestClient, supabase_rows: dict[str, Any]) -> None:
+    response = client.post(
+        "/api/admin/sponsors/logo-preview",
+        files={"file": ("logo.png", light_on_dark_badge(), "image/png")},
+        data={"mode": "light"},
+        headers=auth(),
+    )
+    assert response.status_code == 200
+    assert (response.json()["width"], response.json()["height"]) == (240, 60)
+
+
+def test_an_unknown_mode_is_refused(client: TestClient, supabase_rows: dict[str, Any]) -> None:
+    response = client.post(
+        "/api/admin/sponsors/logo-preview",
+        files={"file": ("logo.png", light_on_dark_badge(), "image/png")},
+        data={"mode": "dark"},
+        headers=auth(),
+    )
+    assert response.status_code == 422
 
 
 def test_preview_shows_the_silhouette_and_stores_nothing(
@@ -197,3 +288,24 @@ def test_reordering_numbers_them_in_the_order_given(
 
 def test_only_an_admin_can_change_sponsors(client: TestClient, supabase_rows: dict[str, Any]) -> None:
     assert client.delete(f"/api/admin/sponsors/{SPONSOR_ID}").status_code == 401
+
+
+def light_tagline_on_grit() -> bytes:
+    """A light wordmark on a dark ground, a tagline of small marks in a row
+    under it, and as many small specks of grit scattered round the edges."""
+    image = Image.new("RGB", (600, 300), (30, 26, 24))
+    draw = ImageDraw.Draw(image)
+    draw.rectangle([150, 60, 449, 139], fill=(245, 240, 230))  # the wordmark
+    for i in range(8):  # the tagline: 4x4 marks, 3 px apart
+        draw.rectangle([200 + i * 7, 200, 203 + i * 7, 203], fill=(235, 228, 210))
+    for x, y in [(20, 20), (560, 30), (40, 260), (520, 250), (300, 270), (100, 160), (500, 170), (80, 100)]:
+        draw.rectangle([x, y, x + 3, y + 3], fill=(235, 228, 210))  # grit, one by one
+    out = io.BytesIO()
+    image.save(out, "PNG")
+    return out.getvalue()
+
+
+def test_light_mode_keeps_a_small_tagline_but_not_scattered_grit() -> None:
+    light = white_silhouette(light_tagline_on_grit(), "light")
+    # the wordmark down to the tagline (with its soft edge); grit would stretch it past 350 wide
+    assert abs(light.width - 300) <= 8 and abs(light.height - 144) <= 8
