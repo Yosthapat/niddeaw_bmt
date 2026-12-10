@@ -44,15 +44,14 @@ def close_session_and_bill(
     """Force-closes any still-open checkins (checkout = now, kept for
     attendance/matchmaking history only), then upserts a billing row per
     attendee: a flat court fee plus a flat shuttlecock cost per completed
-    game they actually played in this session."""
+    game they actually played in this session, or on a buffet night its one
+    price for anyone who played."""
     session_result = (
         supabase.table("sessions").select("*").eq("id", str(session_id)).limit(1).execute()
     )
     session_rows = rows(session_result)
     if not session_rows:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Session not found")
-    court_fee_per_person = session_rows[0]["court_fee_per_person"]
-    shuttlecock_price_per_game = session_rows[0]["shuttlecock_price_per_game"]
 
     now_iso = datetime.now(UTC).isoformat()
     supabase.table("checkins").update({"checkout_time": now_iso}).eq(
@@ -76,9 +75,7 @@ def close_session_and_bill(
     billing_rows_to_upsert = []
     for player_id in attendee_ids:
         game_count = billing_service.count_games_played(player_id, matches)
-        amount_calc = billing_service.compute_amount_calc(
-            game_count, court_fee_per_person, shuttlecock_price_per_game
-        )
+        amount_calc = billing_service.night_amount(game_count, session_rows[0])
         billing_rows_to_upsert.append(
             {
                 "session_id": str(session_id),

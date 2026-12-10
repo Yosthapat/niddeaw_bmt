@@ -265,6 +265,7 @@ onMounted(async () => {
   try {
     settings.value = await adminApi.getClubSettings()
     loadedPassPrice.value = settings.value.pass_price
+    loadedBuffet.value = settings.value.default_buffet_price
   } catch (e) {
     loadError.value = apiErrorMessage(e, t('settings.loadFailed'))
   } finally {
@@ -298,6 +299,12 @@ const passPriceProblem = computed(() => {
 // 0045_niddeaw_pass.sql the column isn't there, and saving the rest of the
 // settings must still work.
 const loadedPassPrice = ref<number | undefined>(undefined)
+// Same for the buffet price (0053_buffet_nights.sql).
+const loadedBuffet = ref<number | undefined>(undefined)
+const buffetProblem = computed(() => {
+  const p = settings.value?.default_buffet_price !== undefined && bahtProblem(settings.value.default_buffet_price, { allowZero: true })
+  return p ? t(`validation.${p}`) : null
+})
 // Red only after the first Save, not while the id is half typed.
 const tried = ref(false)
 
@@ -305,14 +312,19 @@ async function save(): Promise<void> {
   if (!settings.value) return
   tried.value = true
   saved.value = false
-  if (promptpayProblem.value || courtFeeProblem.value || shuttlecockProblem.value || passPriceProblem.value) return
+  if (promptpayProblem.value || courtFeeProblem.value || shuttlecockProblem.value || passPriceProblem.value || buffetProblem.value) return
   saving.value = true
   saved.value = false
   saveError.value = null
   try {
-    const { pass_price, ...rest } = settings.value
-    settings.value = await adminApi.updateClubSettings(pass_price !== loadedPassPrice.value ? { ...rest, pass_price } : rest)
+    const { pass_price, default_buffet_price, ...rest } = settings.value
+    settings.value = await adminApi.updateClubSettings({
+      ...rest,
+      ...(pass_price !== loadedPassPrice.value ? { pass_price } : {}),
+      ...(default_buffet_price !== loadedBuffet.value ? { default_buffet_price } : {}),
+    })
     loadedPassPrice.value = settings.value.pass_price
+    loadedBuffet.value = settings.value.default_buffet_price
     saved.value = true
   } catch (e) {
     saveError.value = apiErrorMessage(e, t('settings.saveFailed'))
@@ -459,6 +471,20 @@ const paymentMethodOptions = computed<{ value: PaymentMethod; label: string }[]>
           class="min-h-11 rounded-lg border border-brand-pink/25 bg-brand-surface px-3 outline-none focus:border-brand-pink"
         />
         <span v-if="tried && shuttlecockProblem" class="text-xs text-status-error">{{ shuttlecockProblem }}</span>
+      </label>
+
+      <label v-if="settings.default_buffet_price !== undefined" class="flex flex-col gap-1 text-sm">
+        {{ t('settings.defaultBuffetPrice') }}
+        <input
+          v-model.number="settings.default_buffet_price"
+          type="number"
+          inputmode="decimal"
+          min="0"
+          :aria-invalid="tried && !!buffetProblem"
+          class="min-h-11 rounded-lg border border-brand-pink/25 bg-brand-surface px-3 outline-none focus:border-brand-pink"
+        />
+        <span class="text-xs text-white/50">{{ t('settings.defaultBuffetHint') }}</span>
+        <span v-if="tried && buffetProblem" class="text-xs text-status-error">{{ buffetProblem }}</span>
       </label>
 
       <label v-if="settings.pass_price !== undefined" class="flex flex-col gap-1 text-sm">

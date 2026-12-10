@@ -26,7 +26,10 @@ def list_sessions(supabase: SupabaseDep, admin: AdminDep) -> list[Session]:
 
 @router.post("", response_model=Session, status_code=status.HTTP_201_CREATED)
 def create_session(payload: SessionCreate, supabase: SupabaseDep, admin: AdminDep) -> Session:
-    row = {**payload.model_dump(mode="json"), "status": "open", "created_by": str(admin.admin_id)}
+    # buffet_price only when it is one: a per-game night is written exactly
+    # as before, so opening a night works before 0053 is run
+    fields = payload.model_dump(mode="json", exclude={"buffet_price"} if payload.buffet_price is None else set())
+    row = {**fields, "status": "open", "created_by": str(admin.admin_id)}
     result = supabase.table("sessions").insert(row).execute()
     return Session.model_validate(rows(result)[0])
 

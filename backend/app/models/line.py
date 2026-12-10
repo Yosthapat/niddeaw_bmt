@@ -137,6 +137,8 @@ class CheckinNight(BaseModel):
     id: UUID
     date: date
     location: str
+    buffet_price: float | None = None
+    """A buffet night's one price; None on a per-game night."""
 
 
 class LineCheckinState(BaseModel):

@@ -134,6 +134,8 @@ export interface LineNight {
   id: string
   date: string
   location: string
+  /** a buffet night's one price; null on a per-game night */
+  buffet_price?: number | null
 }
 
 export interface LineBill {

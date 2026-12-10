@@ -29,6 +29,9 @@ const locationChoice = ref(COURT_OPTIONS[0])
 const customLocation = ref('')
 const newCourtFee = ref(80)
 const newShuttlecockPrice = ref(29)
+// A buffet night: one price however many games, for everyone that night.
+const buffet = ref(false)
+const newBuffetPrice = ref(250)
 const createError = ref<string | null>(null)
 // Shown only after the first Save, so an empty custom-location box isn't
 // red before anyone has typed in it.
@@ -45,6 +48,11 @@ const shuttlecockProblem = computed(() => {
   const p = bahtProblem(newShuttlecockPrice.value, { allowZero: true })
   return p ? t(`validation.${p}`) : null
 })
+const buffetProblem = computed(() => {
+  const p = buffet.value && bahtProblem(newBuffetPrice.value, { allowZero: false })
+  return p ? t(`validation.${p}`) : null
+})
+const money = (n: number): string => `฿${n.toLocaleString('en-US', { maximumFractionDigits: 2 })}`
 
 onMounted(async () => {
   sessionsStore.refresh()
@@ -52,6 +60,7 @@ onMounted(async () => {
     const settings = await getClubSettings()
     newCourtFee.value = settings.default_court_fee_per_person
     newShuttlecockPrice.value = settings.default_shuttlecock_price_per_game
+    if (settings.default_buffet_price) newBuffetPrice.value = settings.default_buffet_price
   } catch {
     // Club settings not seeded yet — keep the hardcoded defaults above.
   }
@@ -59,7 +68,7 @@ onMounted(async () => {
 
 async function createToday(): Promise<void> {
   tried.value = true
-  if (customLocationProblem.value || courtFeeProblem.value || shuttlecockProblem.value) return
+  if (customLocationProblem.value || courtFeeProblem.value || shuttlecockProblem.value || buffetProblem.value) return
   const location = locationChoice.value === CUSTOM_OPTION ? customLocation.value.trim() : locationChoice.value
   createError.value = null
   try {
@@ -68,9 +77,11 @@ async function createToday(): Promise<void> {
       location,
       court_fee_per_person: newCourtFee.value,
       shuttlecock_price_per_game: newShuttlecockPrice.value,
+      ...(buffet.value ? { buffet_price: newBuffetPrice.value } : {}),
     })
     creating.value = false
     tried.value = false
+    buffet.value = false
     locationChoice.value = COURT_OPTIONS[0]
     customLocation.value = ''
   } catch (e) {
@@ -134,6 +145,13 @@ async function deleteCurrent(): Promise<void> {
     >
       ● {{ sessionsStore.currentSession.status === 'open' ? t('session.statusOpen') : t('session.statusClosed') }}
     </span>
+    <!-- a buffet night says so wherever the night is picked: billing too -->
+    <span
+      v-if="sessionsStore.currentSession && sessionsStore.currentSession.buffet_price != null"
+      class="rounded-full bg-[#ffd34d]/18 px-2.5 py-1 text-xs font-semibold whitespace-nowrap text-[#ffd34d]"
+    >
+      🍽 {{ t('session.buffetChip', { price: money(sessionsStore.currentSession.buffet_price) }) }}
+    </span>
 
     <button
       v-if="allowDelete && sessionsStore.currentSession"
@@ -169,7 +187,38 @@ async function deleteCurrent(): Promise<void> {
         />
         <span v-if="tried && customLocationProblem" class="text-status-error">{{ customLocationProblem }}</span>
       </label>
-      <label class="flex flex-col gap-1 text-xs text-white/60">
+      <!-- how tonight is charged: per game (court fee + shuttles) or buffet -->
+      <div class="flex flex-col gap-1.5 text-xs text-white/60 sm:col-span-2">
+        {{ t('session.pricing') }}
+        <div role="radiogroup" :aria-label="t('session.pricing')" class="flex gap-1 rounded-xl bg-white/6 p-1">
+          <button
+            v-for="b in [false, true]"
+            :key="String(b)"
+            type="button"
+            role="radio"
+            :aria-checked="buffet === b"
+            class="min-h-11 flex-1 rounded-lg text-sm"
+            :class="buffet === b ? 'bg-white font-semibold text-brand-black' : 'text-white/70'"
+            @click="buffet = b"
+          >
+            {{ b ? t('session.pricingBuffet') : t('session.pricingPerGame') }}
+          </button>
+        </div>
+      </div>
+      <label v-if="buffet" class="flex flex-col gap-1 text-xs text-white/60 sm:col-span-2">
+        {{ t('session.buffetPriceTitle') }}
+        <input
+          v-model.number="newBuffetPrice"
+          type="number"
+          inputmode="decimal"
+          min="1"
+          :aria-invalid="tried && !!buffetProblem"
+          class="min-h-11 rounded-lg border border-brand-pink/25 bg-brand-black px-3 text-sm text-white"
+        />
+        <span class="text-white/45">{{ t('session.buffetHint') }}</span>
+        <span v-if="tried && buffetProblem" class="text-status-error">{{ buffetProblem }}</span>
+      </label>
+      <label v-if="!buffet" class="flex flex-col gap-1 text-xs text-white/60">
         {{ t('session.courtFeeTitle') }}
         <input
           v-model.number="newCourtFee"
@@ -181,7 +230,7 @@ async function deleteCurrent(): Promise<void> {
         />
         <span v-if="tried && courtFeeProblem" class="text-status-error">{{ courtFeeProblem }}</span>
       </label>
-      <label class="flex flex-col gap-1 text-xs text-white/60">
+      <label v-if="!buffet" class="flex flex-col gap-1 text-xs text-white/60">
         {{ t('session.shuttlecockPriceTitle') }}
         <input
           v-model.number="newShuttlecockPrice"
