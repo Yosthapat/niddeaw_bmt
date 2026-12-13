@@ -177,6 +177,8 @@ export default {
     loadError: "Couldn't load the tournament results",
     empty: 'Nothing yet — place at a tournament and it shows up here!',
     photoAlt: '{names} at {event}',
+    photoOpen: 'Open the {event} photo',
+    photoClose: 'Close photo',
     profileTitle: 'Trophies',
     seeAll: 'See all in the Hall of Fame',
   },
