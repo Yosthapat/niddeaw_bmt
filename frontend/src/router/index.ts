@@ -205,6 +205,12 @@ const router = createRouter({
       meta: { requiresAuth: true },
     },
     {
+      path: '/admin/achievements',
+      name: 'admin-achievements',
+      component: () => import('../views/admin/AchievementsView.vue'),
+      meta: { requiresAuth: true },
+    },
+    {
       path: '/admin/settings',
       name: 'admin-settings',
       component: () => import('../views/admin/SettingsView.vue'),

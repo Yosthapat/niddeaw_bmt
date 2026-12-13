@@ -2,7 +2,8 @@
 // The club's legends: everyone with at least five games, best first. The
 // first stands alone in a big gold card with a crown; the rest hang on a
 // wall of trading cards — a big photo, the tier, three numbers — that tilt
-// under the pointer like the members page's cards.
+// under the pointer like the members page's cards. Under them, the trophy
+// cabinet: places members took at tournaments outside the club.
 import { computed, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { RouterLink } from 'vue-router'
@@ -14,6 +15,7 @@ import HudSkeletonBlock from '@/components/common/HudSkeletonBlock.vue'
 import { onRevisit } from '@/composables/useRevisit'
 import CountUp from '@/components/common/CountUp.vue'
 import PageBanner from '@/components/common/PageBanner.vue'
+import TrophyCabinet from '@/components/ranking/TrophyCabinet.vue'
 
 const { t } = useI18n()
 
@@ -123,6 +125,8 @@ onRevisit(async () => {
             </li>
           </ol>
         </template>
+
+        <TrophyCabinet />
       </div>
     </div>
   </main>

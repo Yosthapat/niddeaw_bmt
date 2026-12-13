@@ -8,6 +8,7 @@ from app.middleware.body_limit import BodyLimitMiddleware
 from app.middleware.tournament_cache import TournamentCacheMiddleware
 from app.middleware.unhandled_errors import UnhandledErrorsMiddleware
 from app.routers import line, line_credit, line_pass, line_tournament, quests
+from app.routers.admin import achievements_admin as admin_achievements
 from app.routers.admin import activity_log as admin_activity_log
 from app.routers.admin import auth as admin_auth
 from app.routers.admin import backup as admin_backup
@@ -28,6 +29,7 @@ from app.routers.admin import sponsors_admin as admin_sponsors
 from app.routers.admin import stats_audit_admin as admin_stats_audit
 from app.routers.admin import tournament as admin_tournament
 from app.routers.public import (
+    achievements,
     credit_cards,
     hall_of_fame,
     live,
@@ -70,6 +72,7 @@ app.add_middleware(
 app.include_router(players.router)
 app.include_router(ranking.router)
 app.include_router(hall_of_fame.router)
+app.include_router(achievements.router)
 app.include_router(matches.router)
 app.include_router(live.router)
 app.include_router(seasons.router)
@@ -99,6 +102,7 @@ app.include_router(admin_other_income.router)
 app.include_router(admin_activity_log.router)
 app.include_router(admin_stats_audit.router)
 app.include_router(admin_sponsors.router)
+app.include_router(admin_achievements.router)
 app.include_router(admin_shop.router)
 app.include_router(admin_backup.router)
 app.include_router(admin_sheets.router)
