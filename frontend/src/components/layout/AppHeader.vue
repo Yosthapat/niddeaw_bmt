@@ -75,12 +75,13 @@ function toggleLocale(): void {
   setLocale(locale.value === 'th' ? 'en' : 'th')
 }
 
-// Hall of Fame nav link is temporarily hidden (not in use yet) — the
-// /hall-of-fame route and view still exist, just unlinked from the header.
+// Hall of Fame sits next to the ranking: tournaments members placed at
+// outside the club. On a phone it is in the ☰ menu (MenuView).
 const publicLinks = computed(() => [
   { to: '/', label: t('nav.home') },
   { to: '/members', label: t('nav.members') },
   { to: '/ranking', label: t('nav.ranking') },
+  { to: '/hall-of-fame', label: t('nav.hallOfFame') },
   { to: '/live', label: t('nav.live') },
   { to: '/matches', label: t('nav.matches') },
   { to: '/shop', label: t('nav.shop') },
@@ -248,6 +249,8 @@ function isActive(to: string): boolean {
         </span>
       </RouterLink>
 
+      <!-- Seven links: a little tighter below 1100px so the bar, language
+           button included, still fits a 900px window. -->
       <nav :aria-label="t('nav.main')" class="flex items-center gap-1">
         <RouterLink v-for="link in publicLinks" :key="link.to" v-slot="{ href, navigate }" :to="link.to" custom>
           <a
@@ -255,7 +258,7 @@ function isActive(to: string): boolean {
             :aria-current="isActive(link.to) ? 'page' : undefined"
             :data-pill-on="isActive(link.to) ? '' : undefined"
             class="relative z-[1] flex h-[46px] items-center rounded-full text-[15px] whitespace-nowrap transition-colors"
-            :class="isActive(link.to) ? 'px-5 font-medium text-white' : 'px-4 text-white/80 hover:text-white'"
+            :class="isActive(link.to) ? 'px-4 font-medium text-white min-[1100px]:px-5' : 'px-3 text-white/80 hover:text-white min-[1100px]:px-4'"
             @click="navigate"
           >
             {{ link.label }}
