@@ -2,8 +2,8 @@
 // A trophy's photo, big and whole: the cards crop it to 4:3, this shows
 // all of it (the animated ones keep playing). Under it, what it was for —
 // the event, the place, the level and the date; no names, so the same
-// viewer suits a member's own profile. Tap outside it, the ✕ or Escape to
-// close; focus goes back to whatever opened it.
+// viewer suits a member's own profile. A tap anywhere (the photo too) or
+// Escape closes it; focus goes back to whatever opened it.
 import { nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import type { Achievement } from '@/types'
@@ -13,7 +13,7 @@ const props = defineProps<{ achievement: Achievement | null; alt?: string }>()
 const emit = defineEmits<{ close: [] }>()
 const { t, locale } = useI18n()
 
-const closeBtn = ref<HTMLButtonElement | null>(null)
+const dialog = ref<HTMLElement | null>(null)
 let opener: HTMLElement | null = null
 
 const MEDAL: Record<number, string> = { 1: '#ffd34d', 2: '#d9dde8', 3: '#e39a6a' }
@@ -33,7 +33,7 @@ watch(
       document.body.style.overflow = 'hidden'
       window.addEventListener('keydown', onKey)
       await nextTick()
-      closeBtn.value?.focus()
+      dialog.value?.focus()
     } else {
       document.body.style.overflow = ''
       window.removeEventListener('keydown', onKey)
@@ -57,18 +57,11 @@ onBeforeUnmount(() => {
         role="dialog"
         aria-modal="true"
         :aria-label="achievement.event_name"
-        @click.self="emit('close')"
+        ref="dialog"
+        tabindex="-1"
+        @click="emit('close')"
       >
         <figure class="sheet" :style="{ '--medal': medal(achievement.place) }">
-          <button
-            ref="closeBtn"
-            type="button"
-            class="close"
-            :aria-label="t('achievements.photoClose')"
-            @click="emit('close')"
-          >
-            ✕
-          </button>
           <img :src="achievement.photo_url" :alt="alt ?? achievement.event_name" class="photo" />
           <figcaption class="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-3">
             <span class="medal" aria-hidden="true">{{ achievement.place }}</span>
@@ -89,6 +82,8 @@ onBeforeUnmount(() => {
 
 <style scoped>
 .backdrop {
+  cursor: zoom-out;
+  outline: none;
   padding-top: max(12px, env(safe-area-inset-top, 0px));
   padding-bottom: max(12px, env(safe-area-inset-bottom, 0px));
   background: rgb(6 0 20 / 0.82);
@@ -116,26 +111,6 @@ onBeforeUnmount(() => {
   flex: 1 1 auto;
   object-fit: contain;
   background: #0b0418;
-}
-.close {
-  position: absolute;
-  top: 10px;
-  right: 10px;
-  z-index: 1;
-  display: flex;
-  width: 44px;
-  height: 44px;
-  align-items: center;
-  justify-content: center;
-  border-radius: 50%;
-  background: rgb(11 5 24 / 0.65);
-  font-size: 18px;
-  color: #fff;
-  box-shadow: 0 0 0 1px rgb(255 255 255 / 0.2);
-  backdrop-filter: blur(4px);
-}
-.close:hover {
-  background: rgb(11 5 24 / 0.85);
 }
 .medal {
   display: flex;
