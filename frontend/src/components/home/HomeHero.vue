@@ -231,11 +231,11 @@ onBeforeUnmount(() => {
           {{ t('home.hero.body') }}
         </p>
         <div class="flex flex-wrap justify-center gap-2.5 min-[900px]:justify-start min-[900px]:gap-4">
-          <RouterLink to="/ranking" class="hero-btn hero-btn-hot">
+          <RouterLink to="/hall-of-fame" class="hero-btn hero-btn-hot">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="h-5 w-5" aria-hidden="true">
               <path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0zM17 6h3v2a3 3 0 0 1-3 3M7 6H4v2a3 3 0 0 0 3 3" />
             </svg>
-            {{ t('home.hero.ctaRanking') }}
+            {{ t('home.hero.ctaHallOfFame') }}
           </RouterLink>
           <RouterLink to="/live" class="hero-btn glass-bar">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" class="h-5 w-5" aria-hidden="true">
