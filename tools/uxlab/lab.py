@@ -223,6 +223,16 @@ def seed() -> MiniSupabase:
     ]
     db.tables["shop_orders"] = orders
     db.tables["shop_order_items"] = items
+    # The Hall of Fame's trophy cabinet: one with the podium photo shipped
+    # with the site, one without a photo and a partner from outside the club.
+    db.tables["achievements"] = [
+        {"id": str(uuid.uuid4()), "event_name": "MUNDEE CUP", "event_date": "2026-12-12", "level": "BGO",
+         "place": 2, "player_ids": [pid[0], pid[2]], "guest_names": [],
+         "photo_url": "/achievements/mundee-cup-2026-bgo.webp", "created_at": _iso(60 * 20)},
+        {"id": str(uuid.uuid4()), "event_name": "Smash Open #3", "event_date": "2026-11-08", "level": "N",
+         "place": 1, "player_ids": [pid[0]], "guest_names": ["Pond"],
+         "photo_url": None, "created_at": _iso(60 * 24 * 30)},
+    ]
     for table in ("locked_pairs", "pairing_history", "admin_activity_log"):
         db.tables.setdefault(table, [])
     return db

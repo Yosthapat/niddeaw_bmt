@@ -13,6 +13,7 @@ import PlayerLiveStatus from '@/components/players/PlayerLiveStatus.vue'
 import PlayerSeasonMatches from '@/components/players/PlayerSeasonMatches.vue'
 import PlayerShopOrders from '@/components/shop/PlayerShopOrders.vue'
 import ProfileCredit from '@/components/players/ProfileCredit.vue'
+import ProfileTrophies from '@/components/players/ProfileTrophies.vue'
 import BadgeShelf from '@/components/quests/BadgeShelf.vue'
 import BadgeLineGate from '@/components/quests/BadgeLineGate.vue'
 import { getPlayerBadges } from '@/api/quests'
@@ -152,6 +153,9 @@ const bannerSub = computed(() => {
                 {{ shared ? t('card.copied') : t('card.share') }}
               </button>
             </div>
+            <!-- tournaments they placed at outside the club, under the card
+                 so a phone sees them before the long badge shelf -->
+            <ProfileTrophies :key="`trophies-${profile.player.id}`" :player-id="profile.player.id" class="mx-auto mt-5 max-w-[340px] lg:max-w-none" />
             <!-- phone: the medals take the place of the six stat tiles, which
                  repeat the card; desktop: they fill the column under the card -->
             <template v-if="badges">

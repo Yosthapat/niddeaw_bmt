@@ -7,6 +7,7 @@ import type {
   CartLine,
   Quote,
   Sponsor,
+  Achievement,
   LiveQueueResponse,
   Match,
   MatchCount,
@@ -82,6 +83,10 @@ export async function getRanking(
  * every one is guaranteed to produce a non-empty daily ranking. */
 export async function getPlayDates(): Promise<string[]> {
   return request('/api/ranking/days')
+}
+
+export async function getAchievements(playerId?: string): Promise<Achievement[]> {
+  return request(playerId ? `/api/achievements?player_id=${playerId}` : '/api/achievements')
 }
 
 export async function getHallOfFame(limit = 10): Promise<PlayerStats[]> {

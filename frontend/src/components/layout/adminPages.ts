@@ -44,6 +44,8 @@ export const ADMIN_PAGES: AdminPage[] = [
     icon: 'M2 7h20v12H2zM2 11h20M6 15h4' },
   { to: '/admin/sponsors', nav: 'sponsors', banner: 'sponsors', eyebrow: 'Admin · Sponsors', mascot: '/tiers/absinthe.webp', listed: true,
     icon: 'M12 2 15 8.5l7 .9-5.1 4.8 1.3 7L12 17.8 5.8 21.2l1.3-7L2 9.4l7-.9z' },
+  { to: '/admin/achievements', nav: 'achievements', banner: 'achievements', eyebrow: 'Admin · Trophies', mascot: '/tiers/vodka.webp', listed: true,
+    icon: 'M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0zM17 6h3v2a3 3 0 0 1-3 3M7 6H4v2a3 3 0 0 0 3 3' },
   { to: '/admin/settings', nav: 'settings', banner: 'settings', eyebrow: 'Admin · Settings', mascot: '/tiers/vodka.webp', listed: true,
     icon: 'M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6ZM19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z' },
   { to: '/admin/activity-log', nav: 'activityLog', banner: 'activityLog', eyebrow: 'Admin · Activity', mascot: '/tiers/wine.webp', listed: true,

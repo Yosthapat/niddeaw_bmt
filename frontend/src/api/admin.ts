@@ -10,6 +10,8 @@ import type {
   ShopOrderAdmin,
   OrderStatus,
   Sponsor,
+  Achievement,
+  AchievementFields,
   AdminActivityLogEntry,
   Billing,
   Checkin,
@@ -497,6 +499,33 @@ export async function checkStats(): Promise<StatsReport> {
  *  running it twice changes nothing the second time; ELO is never touched. */
 export async function repairStats(): Promise<StatsReport> {
   return request('/api/admin/stats-audit/repair', { method: 'POST' })
+}
+
+// Tournament results outside the club (Hall of Fame's trophy cabinet)
+export async function getAllAchievements(): Promise<Achievement[]> {
+  return request('/api/admin/achievements')
+}
+
+export async function createAchievement(fields: AchievementFields): Promise<Achievement> {
+  return request('/api/admin/achievements', { method: 'POST', body: JSON.stringify(fields) })
+}
+
+export async function updateAchievement(id: string, fields: Partial<AchievementFields>): Promise<Achievement> {
+  return request(`/api/admin/achievements/${id}`, { method: 'PATCH', body: JSON.stringify(fields) })
+}
+
+export async function uploadAchievementPhoto(id: string, file: File): Promise<Achievement> {
+  const formData = new FormData()
+  formData.append('file', file)
+  return request(`/api/admin/achievements/${id}/photo`, { method: 'POST', body: formData })
+}
+
+export async function removeAchievementPhoto(id: string): Promise<Achievement> {
+  return request(`/api/admin/achievements/${id}/photo`, { method: 'DELETE' })
+}
+
+export async function deleteAchievement(id: string): Promise<void> {
+  return request(`/api/admin/achievements/${id}`, { method: 'DELETE' })
 }
 
 // Sponsors

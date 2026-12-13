@@ -226,6 +226,11 @@ class Query:
         self._filters.append(lambda r: str(r.get(column)) in wanted)
         return self
 
+    def contains(self, column: str, values: list[Any]) -> "Query":
+        wanted = {str(v) for v in values}
+        self._filters.append(lambda r: wanted <= {str(v) for v in r.get(column) or []})
+        return self
+
     def gt(self, column: str, value: Any) -> "Query":
         self._filters.append(lambda r: r.get(column) is not None and str(r[column]) > str(value))
         return self
