@@ -92,13 +92,20 @@ def test_ratings_going_into_each_match_are_worked_back(
         assert got[mid] == pytest.approx((before1, before2))
 
 
-def test_a_match_without_a_recorded_change_is_left_out(
+def test_a_match_without_a_recorded_change_still_gets_its_odds(
     club: tuple[MiniSupabase, list[dict[str, Any]]],
 ) -> None:
+    """Taken as having moved nobody: its ratings are the ones the walk has
+    reached, here the players' ratings now."""
     db, (ball, james, faa, ton) = club
     _, _, mid = _play(db, 1, [ball, james], [faa, ton], "team1")
     db.tables["matches"][0]["elo_delta_team1"] = None
-    assert mid not in elo_history.before_ratings(db)
+    db.tables["matches"][0]["elo_delta_team2"] = None
+    now = {str(p["id"]): p["elo_score"] for p in db.tables["players"]}
+    got = elo_history.before_ratings(db)
+    assert got[mid] == pytest.approx(
+        ((now[ball["id"]] + now[james["id"]]) / 2, (now[faa["id"]] + now[ton["id"]]) / 2)
+    )
 
 
 def test_match_list_and_detail_carry_the_ratings(
