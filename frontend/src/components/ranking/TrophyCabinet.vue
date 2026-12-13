@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// The Hall of Fame's trophy cabinet: tournaments members played outside
+// The Hall of Fame: tournaments members played outside
 // the club and the place they took — "Moree & Ballmu, รางวัลที่ 2, มือ BGO,
 // MUNDEE CUP". Newest first. One card each: the podium photo with the
 // medal pinned to it, the event over the bottom of the photo, then who
@@ -11,12 +11,14 @@ import { RouterLink } from 'vue-router'
 import { getAchievements } from '@/api/public'
 import type { Achievement } from '@/types'
 import PlayerAvatar from '@/components/players/PlayerAvatar.vue'
+import HudSkeletonBlock from '@/components/common/HudSkeletonBlock.vue'
 import { onRevisit } from '@/composables/useRevisit'
 import { formatDate } from '@/utils/format'
 
 const { t, locale } = useI18n()
 
 const items = ref<Achievement[]>([])
+const loading = ref(true)
 const error = ref(false)
 
 async function load(): Promise<void> {
@@ -24,9 +26,10 @@ async function load(): Promise<void> {
     items.value = await getAchievements()
     error.value = false
   } catch {
-    // Only said when there was nothing to show: the legends above are the
-    // page's main job, and a stale cabinet is better than an error box.
+    // On a revisit, what is already on screen stays rather than an error.
     if (!items.value.length) error.value = true
+  } finally {
+    loading.value = false
   }
 }
 onMounted(load)
@@ -45,14 +48,14 @@ function names(a: Achievement): string {
 </script>
 
 <template>
-  <section v-if="items.length || error" class="mt-10 sm:mt-14" aria-labelledby="trophy-cabinet">
-    <p class="world-eyebrow uppercase">{{ t('achievements.eyebrow') }}</p>
-    <h2 id="trophy-cabinet" class="world-title mt-1 text-2xl sm:text-3xl">{{ t('achievements.title') }}</h2>
-    <p class="mt-1 text-sm text-white/65">{{ t('achievements.sub') }}</p>
+  <section :aria-label="t('achievements.title')">
+    <div v-if="loading" class="grid gap-4 sm:grid-cols-2 sm:gap-5">
+      <HudSkeletonBlock v-for="i in 2" :key="i" :delay="i * 80" class="aspect-[4/4.2] rounded-[22px]" />
+    </div>
+    <p v-else-if="error" class="world-card p-5 text-status-error">{{ t('achievements.loadError') }}</p>
+    <p v-else-if="!items.length" class="world-card p-5 text-white/65">{{ t('achievements.empty') }}</p>
 
-    <p v-if="error" class="world-card mt-4 p-5 text-status-error">{{ t('achievements.loadError') }}</p>
-
-    <ol class="mt-4 grid gap-4 sm:mt-6 sm:grid-cols-2 sm:gap-5">
+    <ol v-else class="grid gap-4 sm:gap-5" :class="items.length > 1 ? 'sm:grid-cols-2' : 'mx-auto max-w-[640px]'">
       <li v-for="(a, i) in items" :id="`trophy-${a.id}`" :key="a.id" v-reveal="i" class="scroll-mt-24">
         <article class="trophy flex h-full flex-col" :style="{ '--medal': medal(a.place) }">
           <div class="shot">

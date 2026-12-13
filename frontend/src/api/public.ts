@@ -89,10 +89,6 @@ export async function getAchievements(playerId?: string): Promise<Achievement[]>
   return request(playerId ? `/api/achievements?player_id=${playerId}` : '/api/achievements')
 }
 
-export async function getHallOfFame(limit = 10): Promise<PlayerStats[]> {
-  return request(`/api/hall-of-fame?limit=${limit}`)
-}
-
 export async function getMatches(
   options: { sessionId?: string; limit?: number; offset?: number } = {},
 ): Promise<Match[]> {
