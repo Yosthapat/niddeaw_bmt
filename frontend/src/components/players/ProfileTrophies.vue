@@ -9,11 +9,14 @@ import { RouterLink } from 'vue-router'
 import { getAchievements } from '@/api/public'
 import type { Achievement } from '@/types'
 import { formatDate } from '@/utils/format'
+import TrophyPhotoViewer from '@/components/ranking/TrophyPhotoViewer.vue'
 
 const props = defineProps<{ playerId: string }>()
 const { t, locale } = useI18n()
 
 const items = ref<Achievement[]>([])
+// The one whose photo is open big, if any.
+const viewing = ref<Achievement | null>(null)
 onMounted(async () => {
   try {
     items.value = await getAchievements(props.playerId)
@@ -42,9 +45,18 @@ const best = computed(() => Math.min(...items.value.map((a) => a.place)))
 
     <ul class="mt-3 space-y-3">
       <li v-for="a in items" :key="a.id" class="row" :style="{ '--medal': medal(a.place) }">
-        <div class="thumb">
-          <img v-if="a.photo_url" :src="a.photo_url" :alt="a.event_name" loading="lazy" class="h-full w-full object-cover" />
-          <span v-else class="flex h-full items-center justify-center text-2xl" aria-hidden="true">🏆</span>
+        <button
+          v-if="a.photo_url"
+          type="button"
+          class="thumb cursor-zoom-in"
+          :aria-label="t('achievements.photoOpen', { event: a.event_name })"
+          @click="viewing = a"
+        >
+          <img :src="a.photo_url" alt="" loading="lazy" class="h-full w-full object-cover" />
+          <span class="medal" aria-hidden="true">{{ a.place }}</span>
+        </button>
+        <div v-else class="thumb">
+          <span class="flex h-full items-center justify-center text-2xl" aria-hidden="true">🏆</span>
           <span class="medal" aria-hidden="true">{{ a.place }}</span>
         </div>
         <div class="min-w-0 flex-1">
@@ -61,6 +73,8 @@ const best = computed(() => Math.min(...items.value.map((a) => a.place)))
     <RouterLink to="/hall-of-fame" class="mt-3 inline-flex min-h-11 items-center text-xs font-semibold text-brand-pink-light hover:underline">
       {{ t('achievements.seeAll') }} →
     </RouterLink>
+
+    <TrophyPhotoViewer :achievement="viewing" @close="viewing = null" />
   </section>
 </template>
 
@@ -89,6 +103,10 @@ const best = computed(() => Math.min(...items.value.map((a) => a.place)))
   border-radius: 12px;
   background: linear-gradient(160deg, #4a2470, #1c0e33);
   box-shadow: 0 0 0 2px color-mix(in srgb, var(--medal) 70%, transparent);
+}
+button.thumb:focus-visible {
+  outline: 3px solid var(--medal);
+  outline-offset: 2px;
 }
 .thumb img {
   border-radius: 12px;

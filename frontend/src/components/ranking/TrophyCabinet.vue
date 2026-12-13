@@ -12,12 +12,15 @@ import { getAchievements } from '@/api/public'
 import type { Achievement } from '@/types'
 import PlayerAvatar from '@/components/players/PlayerAvatar.vue'
 import HudSkeletonBlock from '@/components/common/HudSkeletonBlock.vue'
+import TrophyPhotoViewer from '@/components/ranking/TrophyPhotoViewer.vue'
 import { onRevisit } from '@/composables/useRevisit'
 import { formatDate } from '@/utils/format'
 
 const { t, locale } = useI18n()
 
 const items = ref<Achievement[]>([])
+// The one whose photo is open big, if any.
+const viewing = ref<Achievement | null>(null)
 const loading = ref(true)
 const error = ref(false)
 
@@ -74,6 +77,16 @@ function names(a: Achievement): string {
               <h3 class="truncate font-display text-xl font-bold sm:text-2xl">{{ a.event_name }}</h3>
               <p class="text-xs text-white/75 sm:text-sm">{{ formatDate(a.event_date, locale) }}</p>
             </div>
+            <!-- Over the whole photo, so a tap anywhere on it opens it big. -->
+            <button
+              v-if="a.photo_url"
+              type="button"
+              class="open"
+              :aria-label="t('achievements.photoOpen', { event: a.event_name })"
+              @click="viewing = a"
+            >
+              <span class="open-hint" aria-hidden="true">⤢</span>
+            </button>
           </div>
 
           <div class="flex flex-1 flex-col gap-3 p-3.5 sm:p-4">
@@ -99,6 +112,12 @@ function names(a: Achievement): string {
         </article>
       </li>
     </ol>
+
+    <TrophyPhotoViewer
+      :achievement="viewing"
+      :alt="viewing ? t('achievements.photoAlt', { names: names(viewing), event: viewing.event_name }) : undefined"
+      @close="viewing = null"
+    />
   </section>
 </template>
 
@@ -133,6 +152,38 @@ function names(a: Achievement): string {
   justify-content: center;
   font-size: 72px;
   filter: drop-shadow(0 8px 16px rgb(6 0 20 / 0.6));
+}
+.open {
+  position: absolute;
+  inset: 0;
+  cursor: zoom-in;
+}
+.open:focus-visible {
+  outline: 3px solid var(--medal);
+  outline-offset: -3px;
+  border-radius: 22px 22px 0 0;
+}
+/* Says the photo opens: a small corner badge, brighter on hover. */
+.open-hint {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  display: flex;
+  width: 36px;
+  height: 36px;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  background: rgb(11 5 24 / 0.55);
+  box-shadow: 0 0 0 1px rgb(255 255 255 / 0.25);
+  font-size: 18px;
+  color: #fff;
+  backdrop-filter: blur(4px);
+  transition: background 0.2s, transform 0.2s;
+}
+.open:hover .open-hint {
+  background: rgb(11 5 24 / 0.8);
+  transform: scale(1.08);
 }
 /* The event's name sits over the bottom of the photo. */
 .caption {
