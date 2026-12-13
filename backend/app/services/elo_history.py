@@ -10,6 +10,11 @@ elo_service rates them.
 This is exact as long as ratings only ever moved by recorded results. An
 admin's hand edit, or the floor (SCORE_FLOOR) holding a rating up, makes
 the older numbers approximate; they are for a gauge, not for the ledger.
+
+A finished match with no change recorded (the first night, before changes
+were stored, and a few results saved without one) still gets its ratings:
+the walk takes nothing off for it, as if it moved nobody, so every match
+can show its odds.
 """
 
 from typing import Any
@@ -25,7 +30,7 @@ Team = tuple[float, float]
 
 def before_ratings(supabase: Client) -> dict[str, Team]:
     """Match id -> (team 1's average, team 2's average) going into it, for
-    every finished match whose change was recorded."""
+    every finished match whose players are all still on the books."""
     current = {
         str(p["id"]): int(p["elo_score"])
         for p in rows(supabase.table("players").select("id,elo_score").execute())
@@ -46,7 +51,7 @@ def before_ratings(supabase: Client) -> dict[str, Team]:
     for m in finished:
         d1, d2 = m.get("elo_delta_team1"), m.get("elo_delta_team2")
         if d1 is None or d2 is None:
-            continue
+            d1 = d2 = 0  # no change recorded: taken as none
         t1 = [str(p) for p in m.get("team1_player_ids") or []]
         t2 = [str(p) for p in m.get("team2_player_ids") or []]
         if not t1 or not t2 or any(p not in current for p in t1 + t2):
