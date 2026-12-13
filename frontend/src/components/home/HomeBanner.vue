@@ -49,8 +49,8 @@ const CAT_BOX =
         <span class="block whitespace-nowrap text-brand-pink-light">{{ xmas ? xmas.line2 : t('home.banner.line2') }}</span>
       </h1>
       <div class="mt-0.5 flex gap-1.5">
-        <RouterLink to="/ranking" class="banner-hot flex h-10 items-center rounded-full px-3.5 text-[13px] font-medium">
-          {{ t('home.hero.ctaRanking') }}
+        <RouterLink to="/hall-of-fame" class="banner-hot flex h-10 items-center rounded-full px-3.5 text-[13px] font-medium">
+          {{ t('home.hero.ctaHallOfFame') }}
         </RouterLink>
         <RouterLink to="/live" class="flex h-10 items-center rounded-full border border-white/25 bg-white/10 px-3.5 text-[13px]">
           {{ t('home.hero.ctaLive') }}

@@ -80,7 +80,7 @@ export default {
       line2: 'Nobody escapes the stats!!',
       body: 'Niddeaw BADMINTON — check in, get matched by ELO, billing done automatically.',
       when: 'Every Friday · 20:00–00:00 · KB โยธินพัฒนา',
-      ctaRanking: 'See the ranking',
+      ctaHallOfFame: 'Hall of Fame',
       ctaLive: 'Live',
       tiersLabel: '8 ELO tiers — tap one',
       catAlt: 'The crowned cat, mascot of Niddeaw Badminton Club',
