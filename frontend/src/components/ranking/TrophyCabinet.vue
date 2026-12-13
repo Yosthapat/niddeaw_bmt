@@ -2,7 +2,7 @@
 // The Hall of Fame: tournaments members played outside
 // the club and the place they took — "Moree & Ballmu, รางวัลที่ 2, มือ BGO,
 // MUNDEE CUP". Newest first. One card each: the podium photo with the
-// medal pinned to it, the event over the bottom of the photo, then who
+// crown for the place on it, the event over the bottom of the photo, then who
 // went (members link to their profiles; a partner from outside the club
 // is just a name).
 import { onMounted, ref } from 'vue'
@@ -13,6 +13,7 @@ import type { Achievement } from '@/types'
 import PlayerAvatar from '@/components/players/PlayerAvatar.vue'
 import HudSkeletonBlock from '@/components/common/HudSkeletonBlock.vue'
 import TrophyPhotoViewer from '@/components/ranking/TrophyPhotoViewer.vue'
+import PlaceCrown from '@/components/ranking/PlaceCrown.vue'
 import { onRevisit } from '@/composables/useRevisit'
 import { formatDate } from '@/utils/format'
 
@@ -70,9 +71,7 @@ function names(a: Achievement): string {
               class="h-full w-full object-cover"
             />
             <span v-else class="shot-empty" aria-hidden="true">🏆</span>
-            <span class="medal" :aria-label="placeLabel(a.place)">
-              <span class="medal-no">{{ a.place }}</span>
-            </span>
+            <PlaceCrown :place="a.place" class="crown" role="img" :aria-label="placeLabel(a.place)" />
             <div class="caption">
               <h3 class="truncate font-display text-xl font-bold sm:text-2xl">{{ a.event_name }}</h3>
               <p class="text-xs text-white/75 sm:text-sm">{{ formatDate(a.event_date, locale) }}</p>
@@ -172,27 +171,14 @@ function names(a: Achievement): string {
   line-height: 1.1;
   text-shadow: 0 2px 10px rgb(6 0 20 / 0.8);
 }
-.medal {
+/* The crown sits on the photo's top-left corner, tipped like it was set
+   down there. */
+.crown {
   position: absolute;
-  top: 10px;
-  left: 10px;
-  display: flex;
-  width: 52px;
-  height: 52px;
-  align-items: center;
-  justify-content: center;
-  border-radius: 50%;
-  background: radial-gradient(circle at 35% 30%, #fff 0%, var(--medal) 45%, color-mix(in srgb, var(--medal) 60%, #000) 100%);
-  box-shadow:
-    0 0 0 3px rgb(10 4 22 / 0.7),
-    0 8px 18px rgb(6 0 20 / 0.6),
-    0 0 26px color-mix(in srgb, var(--medal) 55%, transparent);
-}
-.medal-no {
-  font-family: var(--font-display);
-  font-size: 26px;
-  font-weight: 800;
-  color: #1a0f05;
+  top: 6px;
+  left: 8px;
+  width: 64px;
+  pointer-events: none;
 }
 .place-chip {
   display: inline-flex;
@@ -237,12 +223,8 @@ a.who:hover {
   color: rgb(255 255 255 / 0.8);
 }
 @media (min-width: 640px) {
-  .medal {
-    width: 60px;
-    height: 60px;
-  }
-  .medal-no {
-    font-size: 30px;
+  .crown {
+    width: 76px;
   }
 }
 </style>
