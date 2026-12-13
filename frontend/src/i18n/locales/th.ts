@@ -177,7 +177,6 @@ export default {
     empty: 'ยังไม่มีผลงาน — ไปแข่งได้รางวัลมาแล้วจะขึ้นตรงนี้!',
     photoAlt: '{names} ที่ {event}',
     photoOpen: 'ดูรูป {event} แบบใหญ่',
-    photoClose: 'ปิดรูป',
     profileTitle: 'ถ้วยรางวัล',
     seeAll: 'ดูทั้งหมดใน Hall of Fame',
   },
