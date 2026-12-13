@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // A member's trophies from tournaments outside the club, on their profile:
-// the podium photo with the medal on it, the event, the place and level.
+// the podium photo with its crown, the event, the place and level.
 // Only this member's own: partners are on the Hall of Fame's cabinet, not
 // here. Nothing at all for a member without one.
 import { computed, onMounted, ref } from 'vue'
@@ -10,6 +10,7 @@ import { getAchievements } from '@/api/public'
 import type { Achievement } from '@/types'
 import { formatDate } from '@/utils/format'
 import TrophyPhotoViewer from '@/components/ranking/TrophyPhotoViewer.vue'
+import PlaceCrown from '@/components/ranking/PlaceCrown.vue'
 
 const props = defineProps<{ playerId: string }>()
 const { t, locale } = useI18n()
@@ -53,11 +54,11 @@ const best = computed(() => Math.min(...items.value.map((a) => a.place)))
           @click="viewing = a"
         >
           <img :src="a.photo_url" alt="" loading="lazy" class="h-full w-full object-cover" />
-          <span class="medal" aria-hidden="true">{{ a.place }}</span>
+          <PlaceCrown :place="a.place" class="crown" aria-hidden="true" />
         </button>
         <div v-else class="thumb">
           <span class="flex h-full items-center justify-center text-2xl" aria-hidden="true">🏆</span>
-          <span class="medal" aria-hidden="true">{{ a.place }}</span>
+          <PlaceCrown :place="a.place" class="crown" aria-hidden="true" />
         </div>
         <div class="min-w-0 flex-1">
           <p class="truncate font-display text-base font-bold leading-tight">{{ a.event_name }}</p>
@@ -112,24 +113,12 @@ button.thumb:focus-visible {
   border-radius: 12px;
   object-position: 50% 30%;
 }
-.medal {
+.crown {
   position: absolute;
-  right: -8px;
-  bottom: -8px;
-  display: flex;
-  width: 30px;
-  height: 30px;
-  align-items: center;
-  justify-content: center;
-  border-radius: 50%;
-  background: radial-gradient(circle at 35% 30%, #fff 0%, var(--medal) 45%, color-mix(in srgb, var(--medal) 60%, #000) 100%);
-  box-shadow:
-    0 0 0 2px rgb(10 4 22 / 0.8),
-    0 4px 10px rgb(6 0 20 / 0.6);
-  font-family: var(--font-display);
-  font-size: 15px;
-  font-weight: 800;
-  color: #1a0f05;
+  right: -12px;
+  bottom: -10px;
+  width: 40px;
+  pointer-events: none;
 }
 .place {
   display: inline-flex;

@@ -8,6 +8,7 @@ import { nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import type { Achievement } from '@/types'
 import { formatDate } from '@/utils/format'
+import PlaceCrown from '@/components/ranking/PlaceCrown.vue'
 
 const props = defineProps<{ achievement: Achievement | null; alt?: string }>()
 const emit = defineEmits<{ close: [] }>()
@@ -64,7 +65,7 @@ onBeforeUnmount(() => {
         <figure class="sheet" :style="{ '--medal': medal(achievement.place) }">
           <img :src="achievement.photo_url" :alt="alt ?? achievement.event_name" class="photo" />
           <figcaption class="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-3">
-            <span class="medal" aria-hidden="true">{{ achievement.place }}</span>
+            <PlaceCrown :place="achievement.place" class="crown" aria-hidden="true" />
             <span class="min-w-0 flex-1">
               <span class="block truncate font-display text-lg font-bold leading-tight sm:text-xl">{{ achievement.event_name }}</span>
               <span class="mt-0.5 block text-xs text-white/65 sm:text-sm">{{ formatDate(achievement.event_date, locale) }}</span>
@@ -112,20 +113,9 @@ onBeforeUnmount(() => {
   object-fit: contain;
   background: #0b0418;
 }
-.medal {
-  display: flex;
-  width: 40px;
-  height: 40px;
+.crown {
+  width: 48px;
   flex: none;
-  align-items: center;
-  justify-content: center;
-  border-radius: 50%;
-  background: radial-gradient(circle at 35% 30%, #fff 0%, var(--medal) 45%, color-mix(in srgb, var(--medal) 60%, #000) 100%);
-  box-shadow: 0 0 0 2px rgb(10 4 22 / 0.8);
-  font-family: var(--font-display);
-  font-size: 20px;
-  font-weight: 800;
-  color: #1a0f05;
 }
 .place {
   display: inline-flex;
