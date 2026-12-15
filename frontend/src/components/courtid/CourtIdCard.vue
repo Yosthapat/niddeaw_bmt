@@ -149,7 +149,7 @@ const pct = computed(() => (props.stats.winRate == null ? '–' : `${Math.round(
         </div>
       </div>
 
-      <p class="sec"><span>COURT STATS</span><em>✓ {{ t('courtId.verified') }}</em></p>
+      <p class="sec"><span>COURT STATS</span></p>
       <dl class="real">
         <div><dd>{{ stats.rank ? `#${stats.rank}` : '–' }}</dd><dt>{{ t('courtId.rank') }}</dt></div>
         <div><dd>{{ pct }}</dd><dt>{{ t('courtId.winRate') }}</dt></div>
@@ -296,11 +296,6 @@ const pct = computed(() => (props.stats.winRate == null ? '–' : `${Math.round(
   font-size: 9.5px;
   letter-spacing: 0.14em;
   color: rgb(255 255 255 / 0.5);
-}
-.sec em {
-  font-style: normal;
-  color: #7ff0b4;
-  letter-spacing: 0.04em;
 }
 .perf {
   display: flex;

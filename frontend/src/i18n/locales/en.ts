@@ -1602,7 +1602,6 @@ export default {
     style_allrounder: 'All-rounder',
     secondStyle: 'with a touch of {style}',
     strengths: 'Best at',
-    verified: 'from the court',
     rank: 'Rank',
     winRate: 'Won',
     games: 'Games',
