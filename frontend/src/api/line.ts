@@ -1,5 +1,6 @@
 import { request } from './client'
 import type { PaymentInfoResponse, Player } from '@/types'
+import type { CourtIdIn, GearSlot, MyCourtId } from '@/utils/courtId'
 
 /** Calls made from the /line page, with the member's LINE token rather than
  *  the admin's (api/client.ts keeps an Authorization it is given). */
@@ -404,4 +405,24 @@ export function rememberedLineToken(): string | null {
   } catch {
     return null
   }
+}
+
+// --- NIDDEAW ID (routers/line_pass.py) ---------------------------------------
+
+export function getCourtId(token: string): Promise<MyCourtId> {
+  return request('/api/line/pass/court-id', auth(token))
+}
+
+export function saveCourtId(token: string, card: CourtIdIn): Promise<MyCourtId> {
+  return request('/api/line/pass/court-id', { ...auth(token), method: 'PUT', body: JSON.stringify(card) })
+}
+
+export function uploadCourtIdPhoto(token: string, slot: GearSlot, file: File): Promise<MyCourtId> {
+  const body = new FormData()
+  body.append('file', file)
+  return request(`/api/line/pass/court-id/photo/${slot}`, { ...auth(token), method: 'POST', body })
+}
+
+export function clearCourtIdPhoto(token: string, slot: GearSlot): Promise<MyCourtId> {
+  return request(`/api/line/pass/court-id/photo/${slot}`, { ...auth(token), method: 'DELETE' })
 }

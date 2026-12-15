@@ -8,9 +8,16 @@ from supabase import Client
 
 from app.db_utils import rows
 from app.deps import SupabaseDep
+from app.models.court_id import PublicCourtId
 from app.models.match import Match
 from app.models.player import NemesisInfo, Player, PlayerCount, PlayerProfile, PlayerStats
-from app.services import elo_history, record_service, season_service, stats_service
+from app.services import (
+    court_id,
+    elo_history,
+    record_service,
+    season_service,
+    stats_service,
+)
 
 # Reads that show a match number go through the matches_numbered view
 # (db/migrations/0025) rather than the table: the number is a rank over the
@@ -279,3 +286,15 @@ def list_player_matches(
     )
     ratings = elo_history.before_ratings(supabase)
     return [Match.model_validate(elo_history.with_ratings(row, ratings)) for row in match_rows]
+
+
+@router.get("/{player_id}/court-id", response_model=PublicCourtId | None)
+def get_court_id(player_id: UUID, supabase: SupabaseDep) -> PublicCourtId | None:
+    """Their NIDDEAW LICENSE, or None when they never made one."""
+    card = court_id.get(supabase, player_id)
+    if card is None:
+        return None
+    return PublicCourtId(
+        **card.model_dump(),
+        best_streak=court_id.best_win_streak(supabase, player_id),
+    )

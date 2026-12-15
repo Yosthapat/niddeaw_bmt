@@ -28,15 +28,21 @@ import LineBills from '@/components/line/LineBills.vue'
 import LineCredit from '@/components/line/LineCredit.vue'
 import LineBadges from '@/components/line/LineBadges.vue'
 import LinePass from '@/components/line/LinePass.vue'
+import LineLicense from '@/components/line/LineLicense.vue'
 import LineTournament from '@/components/line/LineTournament.vue'
 import LineBadgeCelebrate from '@/components/line/LineBadgeCelebrate.vue'
 import LineCardCelebrate from '@/components/line/LineCardCelebrate.vue'
 import PlayerShopOrders from '@/components/shop/PlayerShopOrders.vue'
 import CreditCardMark from '@/components/credit/CreditCardMark.vue'
+import { usePassStylesStore } from '@/stores/passStyles'
+import { CARD_NAME } from '@/utils/courtId'
 
 const { t } = useI18n()
 const route = useRoute()
 const router = useRouter()
+const passStyles = usePassStylesStore()
+// the face of a pass card they wear, for their NIDDEAW LICENSE's edge
+void passStyles.load()
 
 type Phase = 'loading' | 'off' | 'error' | 'ready'
 const phase = ref<Phase>('loading')
@@ -69,7 +75,7 @@ const canScan = ref(false)
 const gpsCheckin = ref(false)
 // A linked member's other screens: tonight's checkout and their bills
 // (/line/checkout, /line/bills — the OA menu's "เช็คเอาท์ จ่ายเงิน").
-type Screen = 'home' | 'checkout' | 'bills' | 'credit' | 'badges' | 'pass' | 'tournament'
+type Screen = 'home' | 'checkout' | 'bills' | 'credit' | 'badges' | 'pass' | 'tournament' | 'license'
 const screen = ref<Screen>('home')
 const tonight = ref<LineTonight | null>(null)
 const badgeCount = ref(0)
@@ -115,7 +121,7 @@ async function start(): Promise<void> {
     // The home page's package chips open /line/credit?pack=<id>: that pack
     // starts picked. Read before go() replaces the address.
     if (typeof route.query.pack === 'string') wantPack.value = route.query.pack
-    if (status.player && (route.params.section === 'checkout' || route.params.section === 'bills' || route.params.section === 'credit' || route.params.section === 'badges' || route.params.section === 'pass' || route.params.section === 'tournament')) {
+    if (status.player && (route.params.section === 'checkout' || route.params.section === 'bills' || route.params.section === 'credit' || route.params.section === 'badges' || route.params.section === 'pass' || route.params.section === 'tournament' || route.params.section === 'license')) {
       await go(route.params.section)
     }
     phase.value = 'ready'
@@ -376,6 +382,14 @@ onUnmounted(() => {
 
         <LineTournament v-else-if="me.player && screen === 'tournament'" :token="token" @back="go('home')" />
 
+        <LineLicense
+          v-else-if="me.player && screen === 'license'"
+          :token="token"
+          :name="me.player.nickname"
+          :avatar-url="me.player.avatar_url"
+          :skin="passStyles.cardOf(me.player.id) ?? 'member'"
+          @back="go('home')" />
+
         <!-- linked: who they are, and what's coming -->
         <section v-else-if="me.player" class="world-card flex flex-col items-center gap-3 p-6 text-center">
           <p v-if="justLinked" class="linked-now" role="status">
@@ -405,6 +419,9 @@ onUnmounted(() => {
               <span class="coin-dot" aria-hidden="true">฿</span>{{ t('lineCredit.open') }}<CreditCardMark :player-id="me.player.id" class="ml-1" />
             </button>
             <button type="button" class="pass-pill col-span-full justify-center" @click="go('pass')">✦ Niddeaw Pass</button>
+            <button type="button" class="license-pill col-span-full justify-center gap-2" @click="go('license')">
+              <b>{{ CARD_NAME[0] }} <i>{{ CARD_NAME[1] }}</i></b><span class="text-white/60">· {{ t('courtId.open') }}</span>
+            </button>
             <button type="button" class="glass-pill col-span-full justify-center gap-2" @click="go('tournament')">{{ t('cup.line.open') }}</button>
             <button type="button" class="glass-pill col-span-full justify-center gap-2" @click="go('badges')">
               <img src="/badges/fire_10.webp" alt="" width="64" height="64" class="h-7 w-7 object-contain" />
@@ -576,6 +593,24 @@ onUnmounted(() => {
   background: linear-gradient(135deg, #2a1a05, #5a3a08 50%, #2a1a05);
   border: 1px solid rgb(255 207 77 / 0.55);
   box-shadow: 0 0 18px rgb(255 207 77 / 0.15);
+}
+.license-pill {
+  display: flex;
+  align-items: center;
+  min-height: 48px;
+  border-radius: 999px;
+  font-size: 13px;
+  background: linear-gradient(135deg, #2a0a1c, #4a0f33 50%, #2a0a1c);
+  border: 1px solid rgb(246 169 205 / 0.55);
+  box-shadow: 0 0 18px rgb(234 76 164 / 0.18);
+}
+.license-pill b {
+  font-family: var(--font-display);
+  letter-spacing: 0.08em;
+}
+.license-pill i {
+  font-style: normal;
+  color: #ea4ca4;
 }
 .credit-pill {
   display: flex;
