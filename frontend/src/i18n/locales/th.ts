@@ -1599,7 +1599,6 @@ export default {
     style_allrounder: 'ออลราวน์เดอร์',
     secondStyle: 'แอบเป็น{style}',
     strengths: 'จุดเด่น',
-    verified: 'ข้อมูลจริงจากสนาม',
     rank: 'อันดับ',
     winRate: 'ชนะ',
     games: 'เกม',

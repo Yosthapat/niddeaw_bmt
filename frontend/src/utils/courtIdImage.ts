@@ -22,7 +22,6 @@ export interface CourtIdImageInput {
     second: string | null
     strengths: string
     best: string[]
-    verified: string
     rank: string
     winRate: string
     games: string
@@ -106,18 +105,13 @@ function pill(ctx: CanvasRenderingContext2D, x: number, y: number, text: string,
   return w
 }
 
-function section(ctx: CanvasRenderingContext2D, y: number, left: string, right?: string): void {
+function section(ctx: CanvasRenderingContext2D, y: number, left: string): void {
   ctx.font = DISPLAY(700, 26)
   ctx.textAlign = 'left'
   ctx.fillStyle = 'rgba(255,255,255,0.5)'
   ctx.letterSpacing = '4px'
   ctx.fillText(left, 76, y)
   ctx.letterSpacing = '0px'
-  if (right) {
-    ctx.textAlign = 'right'
-    ctx.fillStyle = '#7ff0b4'
-    ctx.fillText(right, W - 76, y)
-  }
 }
 
 export async function drawCourtIdImage(input: CourtIdImageInput): Promise<Blob> {
@@ -340,7 +334,7 @@ export async function drawCourtIdImage(input: CourtIdImageInput): Promise<Blob> 
   }
 
   // court stats
-  section(ctx, 822, 'COURT STATS', `✓ ${words.verified}`)
+  section(ctx, 822, 'COURT STATS')
   const tiles: [string, string][] = [
     [stats.rank ? `#${stats.rank}` : '–', words.rank],
     [stats.winRate == null ? '–' : `${Math.round(stats.winRate)}%`, words.winRate],

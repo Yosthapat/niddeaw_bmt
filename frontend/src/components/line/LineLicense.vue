@@ -227,7 +227,6 @@ async function download(): Promise<void> {
           second: style.second ? t('courtId.secondStyle', { style: t(`courtId.style_${style.second}`) }) : null,
           strengths: t('courtId.strengths'),
           best: strengths(c.ratings).map((k) => `${t(`courtId.rate_${k}`)} ${c.ratings[k]}`),
-          verified: t('courtId.verified'),
           rank: t('courtId.rank'),
           winRate: t('courtId.winRate'),
           games: t('courtId.games'),
