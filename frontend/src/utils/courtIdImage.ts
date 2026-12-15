@@ -1,11 +1,11 @@
 /**
- * NIDDEAW ID as a picture to post: the card drawn on a 1080×1350 canvas
+ * NIDDEAW LICENSE as a picture to post: the card drawn on a 1080×1350 canvas
  * (a phone's feed size) — the same parts as on the profile: who, the
  * radar of six self-ratings and the style it reads as, the club's own
  * numbers, and the gear. Shared through the phone's share sheet, or saved.
  */
 import { shareImage } from '@/utils/cupShareCard'
-import { CARD_NAME, GEAR_SLOTS, RATING_KEYS, gearName, gearPicture, type Catalog, type CourtId } from '@/utils/courtId'
+import { CARD_NAME, GEAR_SLOTS, RATING_KEYS, gearName, gearPicture, type CardSkin, type Catalog, type CourtId } from '@/utils/courtId'
 
 export interface CourtIdImageInput {
   card: CourtId
@@ -13,8 +13,7 @@ export interface CourtIdImageInput {
   tier: string | null
   stats: { rank?: number | null; winRate?: number | null; games: number; bestStreak: number }
   catalog: Catalog | null
-  skin: 'foil' | 'diamond'
-  active: boolean
+  skin: CardSkin
   /** the card's words, already in the reader's language */
   words: {
     selfRated: string
@@ -30,7 +29,6 @@ export interface CourtIdImageInput {
     streak: string
     meta: string
     height: string | null
-    expired: string
   }
 }
 
@@ -152,7 +150,9 @@ export async function drawCourtIdImage(input: CourtIdImageInput): Promise<Blob> 
   const stops =
     input.skin === 'diamond'
       ? ['#ffffff', '#8ff7ff', '#b88cff', '#e8fbff', '#8fffc1', '#ff8fd0', '#ffffff']
-      : ['#fff3b0', '#f2c14e', '#ff8fd0', '#8ff7ff', '#b88cff', '#ffe58a', '#f2c14e']
+      : input.skin === 'foil'
+        ? ['#fff3b0', '#f2c14e', '#ff8fd0', '#8ff7ff', '#b88cff', '#ffe58a', '#f2c14e']
+        : ['#ffb3dd', '#ea4ca4', '#79004e', '#ea4ca4', '#ffb3dd']
   stops.forEach((c, i) => rim.addColorStop(i / (stops.length - 1), c))
   box(ctx, 24, 24, W - 48, H - 48, 60, rim)
   ctx.save()
@@ -184,13 +184,16 @@ export async function drawCourtIdImage(input: CourtIdImageInput): Promise<Blob> 
   ctx.fillStyle = PINK
   ctx.fillText(tail, 76 + nw, 112)
   ctx.letterSpacing = '0px'
-  const tag = input.skin === 'diamond' ? '◆ LEGEND' : '✦ PASS'
+  const tag = input.skin === 'diamond' ? '◆ LEGEND' : input.skin === 'foil' ? '✦ PASS' : 'MEMBER'
   ctx.font = DISPLAY(700, 26)
   const tw = ctx.measureText(tag).width + 40
   const tagFill = ctx.createLinearGradient(W - 76 - tw, 0, W - 76, 0)
   if (input.skin === 'diamond') {
     tagFill.addColorStop(0, '#e8fbff')
     tagFill.addColorStop(1, '#d6c2ff')
+  } else if (input.skin === 'member') {
+    tagFill.addColorStop(0, '#ff8fd0')
+    tagFill.addColorStop(1, '#ea4ca4')
   } else {
     tagFill.addColorStop(0, '#fff3b0')
     tagFill.addColorStop(1, '#f2c14e')
@@ -199,7 +202,7 @@ export async function drawCourtIdImage(input: CourtIdImageInput): Promise<Blob> 
   ctx.roundRect(W - 76 - tw, 78, tw, 46, 23)
   ctx.fillStyle = tagFill
   ctx.fill()
-  ctx.fillStyle = input.skin === 'diamond' ? '#12203a' : '#2a1a00'
+  ctx.fillStyle = input.skin === 'diamond' ? '#12203a' : input.skin === 'member' ? '#1a0410' : '#2a1a00'
   ctx.textAlign = 'center'
   ctx.fillText(tag, W - 76 - tw / 2, 110)
 
@@ -403,33 +406,7 @@ export async function drawCourtIdImage(input: CourtIdImageInput): Promise<Blob> 
   ctx.textAlign = 'right'
   ctx.fillText('NIDDEAW BADMINTON', W - 76, 1290)
 
-  let out = canvas
-  if (!input.active) {
-    out = document.createElement('canvas')
-    out.width = W
-    out.height = H
-    const o = out.getContext('2d')!
-    o.filter = 'grayscale(1) brightness(0.8)'
-    o.drawImage(canvas, 0, 0)
-    o.filter = 'none'
-    o.save()
-    o.translate(W / 2, 560)
-    o.rotate((-7 * Math.PI) / 180)
-    o.font = DISPLAY(700, 48)
-    const ew = o.measureText(words.expired).width + 80
-    o.beginPath()
-    o.roundRect(-ew / 2, -50, ew, 100, 30)
-    o.fillStyle = '#26181f'
-    o.fill()
-    o.strokeStyle = 'rgba(246,169,205,0.6)'
-    o.lineWidth = 3
-    o.stroke()
-    o.fillStyle = SOFT
-    o.textAlign = 'center'
-    o.fillText(words.expired, 0, 16)
-    o.restore()
-  }
-  return new Promise((resolve, reject) => out.toBlob((b) => (b ? resolve(b) : reject(new Error('no image'))), 'image/png'))
+  return new Promise((resolve, reject) => canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('no image'))), 'image/png'))
 }
 
 export async function shareCourtIdImage(input: CourtIdImageInput, name: string): Promise<'shared' | 'saved'> {

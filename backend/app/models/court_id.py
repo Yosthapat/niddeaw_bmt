@@ -1,4 +1,4 @@
-"""NIDDEAW ID: a Pass holder's player card (services/court_id.py)."""
+"""NIDDEAW LICENSE: a member's player card (services/court_id.py)."""
 
 from datetime import datetime
 from typing import Annotated, Literal
@@ -58,18 +58,14 @@ class CourtId(BaseModel):
 
 
 class PublicCourtId(CourtId):
-    """On their profile. `active` is false once the pass has run out: the
-    card still shows, greyed."""
+    """On their profile, for everyone."""
 
-    active: bool
     best_streak: int
 
 
 class MyCourtId(BaseModel):
-    """Their own card in LINE: None until first saved. `editable` while
-    the pass runs."""
+    """Their own card in LINE: None until first saved."""
 
     player_id: UUID
     card: CourtId | None
-    editable: bool
     best_streak: int

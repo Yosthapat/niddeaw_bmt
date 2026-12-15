@@ -1,12 +1,12 @@
--- NIDDEAW ID: a Pass holder's player card (backend app/services/court_id.py).
+-- NIDDEAW LICENSE: a member's player card (backend app/services/court_id.py).
 --
 -- What they say about themselves — the hand they play with, height, a
 -- social handle, six 0–10 ratings of their own game — and the gear they
 -- use. The card also shows numbers the club works out (rank, win rate,
 -- games, best run of wins); those are never stored here.
 --
--- Only a holder can write it (the API checks the pass). Once the pass
--- runs out the card stays, read-only, and the profile shows it greyed.
+-- Any linked member writes their own in LINE; everyone sees it on their
+-- profile.
 --
 -- Run once, after 0054. Nothing already written changes.
 

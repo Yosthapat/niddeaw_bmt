@@ -13,18 +13,18 @@ import {
   loadCatalog,
   playStyle,
   strengths,
+  type CardSkin,
   type Catalog,
   type CourtId,
   type GearSlot,
 } from '@/utils/courtId'
 
-// NIDDEAW ID, drawn: who they are, how they say they play (a radar of six
-// self-ratings and the style it reads as), what the club's numbers say,
-// and the gear they use. Greyed once the pass that made it has run out.
+// NIDDEAW LICENSE, drawn: who they are, how they say they play (a radar of
+// six self-ratings and the style it reads as), what the club's numbers
+// say, and the gear they use. Gold or diamond for a pass card's wearer.
 const props = withDefaults(
   defineProps<{
     card: CourtId
-    active?: boolean
     player: {
       id: string
       nickname: string
@@ -34,9 +34,9 @@ const props = withDefaults(
       created_at?: string | null
     }
     stats: { rank?: number | null; winRate?: number | null; games: number; bestStreak: number }
-    skin?: 'foil' | 'diamond' | null
+    skin?: CardSkin | null
   }>(),
-  { active: true, skin: 'foil' },
+  { skin: 'member' },
 )
 
 const { t, locale } = useI18n()
@@ -103,11 +103,11 @@ const pct = computed(() => (props.stats.winRate == null ? '–' : `${Math.round(
 </script>
 
 <template>
-  <article class="cid" :class="[active ? `skin-${skin ?? 'foil'}` : 'is-off']">
+  <article class="cid" :class="`skin-${skin ?? 'member'}`">
     <div class="in">
       <header class="top">
         <p class="logo">{{ CARD_NAME[0] }} <i>{{ CARD_NAME[1] }}</i></p>
-        <span class="tag">{{ skin === 'diamond' ? '◆ LEGEND' : '✦ PASS' }}</span>
+        <span class="tag">{{ skin === 'diamond' ? '◆ LEGEND' : skin === 'foil' ? '✦ PASS' : 'MEMBER' }}</span>
       </header>
 
       <div class="who">
@@ -175,10 +175,6 @@ const pct = computed(() => (props.stats.winRate == null ? '–' : `${Math.round(
 
       <footer class="foot"><span>niddeaw.fyi</span><span>NIDDEAW BADMINTON</span></footer>
     </div>
-    <div v-if="!active" class="off" role="note">
-      <b>{{ t('courtId.expired') }}</b>
-      <span>{{ t('courtId.expiredHint') }}</span>
-    </div>
   </article>
 </template>
 
@@ -202,12 +198,11 @@ const pct = computed(() => (props.stats.winRate == null ? '–' : `${Math.round(
     0 0 56px rgb(184 140 255 / 0.25),
     0 14px 32px rgb(6 0 20 / 0.55);
 }
-.cid.is-off {
-  background: linear-gradient(160deg, #7a7a7a, #3a3a3a);
-  box-shadow: 0 14px 32px rgb(6 0 20 / 0.55);
-}
-.cid.is-off .in {
-  filter: grayscale(1) brightness(0.8);
+.cid.skin-member {
+  background: linear-gradient(160deg, #ffb3dd, #ea4ca4 45%, #79004e);
+  box-shadow:
+    0 0 22px rgb(234 76 164 / 0.35),
+    0 14px 32px rgb(6 0 20 / 0.55);
 }
 .in {
   position: relative;
@@ -243,6 +238,11 @@ const pct = computed(() => (props.stats.winRate == null ? '–' : `${Math.round(
   background: linear-gradient(90deg, #fff3b0, #f2c14e);
   padding: 3px 8px;
   border-radius: 99px;
+}
+.skin-member .tag {
+  color: #fff;
+  background: rgb(234 76 164 / 0.25);
+  border: 1px solid rgb(246 169 205 / 0.55);
 }
 .skin-diamond .tag {
   color: #12203a;
@@ -494,31 +494,5 @@ const pct = computed(() => (props.stats.winRate == null ? '–' : `${Math.round(
   font-size: 8.5px;
   letter-spacing: 0.06em;
   color: rgb(255 255 255 / 0.45);
-}
-.off {
-  position: absolute;
-  left: 50%;
-  top: 42%;
-  transform: translate(-50%, -50%) rotate(-7deg);
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 2px;
-  padding: 8px 14px;
-  border-radius: 12px;
-  background: #26181f;
-  border: 1px solid rgb(246 169 205 / 0.5);
-  box-shadow: 0 8px 24px rgb(0 0 0 / 0.6);
-  white-space: nowrap;
-  text-align: center;
-}
-.off b {
-  font-family: var(--font-display);
-  color: #f6a9cd;
-  font-size: 14px;
-}
-.off span {
-  font-size: 11px;
-  color: rgb(255 255 255 / 0.7);
 }
 </style>

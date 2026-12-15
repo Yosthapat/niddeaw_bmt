@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /**
- * Niddeaw Pass › NIDDEAW ID: write the player card shown on their profile
+ * NIDDEAW LICENSE in LINE: write the player card shown on their profile
  * — how they play, six 0–10 ratings of their own game, and their gear
  * (picked from the catalogue, or typed in with a photo of their own). The
  * card above updates as they go; nothing is kept until they save.
@@ -24,6 +24,7 @@ import {
   playStyle,
   strengths,
   type Catalog,
+  type CardSkin,
   type CourtId,
   type CourtIdIn,
   type Gear,
@@ -35,7 +36,8 @@ import {
 import CourtIdCard from '@/components/courtid/CourtIdCard.vue'
 import GearPicker from '@/components/courtid/GearPicker.vue'
 
-const props = defineProps<{ token: string; name: string; avatarUrl?: string | null; card?: 'foil' | 'diamond' | null }>()
+const props = defineProps<{ token: string; name: string; avatarUrl?: string | null; skin?: CardSkin | null }>()
+const emit = defineEmits<{ back: [] }>()
 const { t, locale } = useI18n()
 
 const mine = ref<MyCourtId | null>(null)
@@ -134,7 +136,6 @@ const player = computed(() => ({
   elo_score: profile.value?.player.elo_score ?? null,
   created_at: profile.value?.player.created_at ?? null,
 }))
-const editable = computed(() => !!mine.value?.editable)
 
 function step(key: (typeof RATING_KEYS)[number], by: number): void {
   form.ratings[key] = Math.max(0, Math.min(10, form.ratings[key] + by))
@@ -218,8 +219,7 @@ async function download(): Promise<void> {
         tier: p.elo_level ? tierMeta(p.elo_level as EloTier).label : null,
         stats: stats.value,
         catalog: catalog.value,
-        skin: props.card ?? 'foil',
-        active: editable.value,
+        skin: props.skin ?? 'member',
         words: {
           selfRated: t('courtId.selfRated'),
           styleLabel: t('courtId.styleLabel'),
@@ -234,7 +234,6 @@ async function download(): Promise<void> {
           streak: t('courtId.streak'),
           meta: [c.handle, c.hand ? t(`courtId.hand_${c.hand}`) : null, since ? t('courtId.since', { when: since }) : null].filter(Boolean).join(' · '),
           height: c.height_cm ? t('courtId.heightChip', { cm: c.height_cm }) : null,
-          expired: t('courtId.expired'),
         },
       },
       p.nickname,
@@ -249,18 +248,20 @@ async function download(): Promise<void> {
 
 <template>
   <section class="flex flex-col gap-4">
+    <button type="button" class="-mb-2 flex min-h-11 w-fit items-center gap-1 text-sm text-white/70" @click="emit('back')">
+      <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6" /></svg>
+      {{ t('pass.back') }}
+    </button>
     <p v-if="busy === 'load'" class="py-8 text-center text-sm text-white/60">{{ t('common.loading') }}</p>
     <template v-else-if="mine">
       <div>
         <p class="sec">{{ CARD_NAME.join(' ') }} <small>{{ t('courtId.sub') }}</small></p>
         <div class="mx-auto max-w-[360px]">
-          <CourtIdCard :card="preview" :player="player" :stats="stats" :active="editable" :skin="card ?? 'foil'" />
+          <CourtIdCard :card="preview" :player="player" :stats="stats" :skin="skin ?? 'member'" />
         </div>
       </div>
 
-      <p v-if="!editable" class="note">{{ t('courtId.readOnly') }}</p>
-
-      <fieldset :disabled="!editable" class="flex flex-col gap-4">
+      <div class="flex flex-col gap-4">
         <div class="pnl">
           <h4>{{ t('courtId.who') }}</h4>
           <div class="grid grid-cols-2 gap-2">
@@ -331,13 +332,13 @@ async function download(): Promise<void> {
           </div>
           <p class="credit">{{ t('courtId.credit') }}</p>
         </div>
-      </fieldset>
+      </div>
 
       <p v-if="problem" class="text-sm text-[#ff9db0]">{{ problem }}</p>
       <p v-else-if="saved && !dirty" class="text-sm text-[#7ef0b0]">✓ {{ t('courtId.saved') }}</p>
 
       <div class="actions">
-        <button v-if="editable" type="button" class="save" :disabled="!!busy || !dirty" @click="save">
+        <button type="button" class="save" :disabled="!!busy || !dirty" @click="save">
           {{ busy === 'save' ? t('courtId.saving') : t('courtId.save') }}
         </button>
         <button type="button" class="dl" :disabled="!!busy || !mine.card" @click="download">
@@ -366,17 +367,6 @@ async function download(): Promise<void> {
   font-size: 11px;
   font-weight: 400;
   letter-spacing: 0;
-}
-.note {
-  padding: 10px 12px;
-  border-radius: 12px;
-  font-size: 12.5px;
-  color: #f6a9cd;
-  background: rgb(234 76 164 / 0.1);
-  border: 1px solid rgb(234 76 164 / 0.35);
-}
-fieldset:disabled {
-  opacity: 0.55;
 }
 .pnl {
   padding: 12px;

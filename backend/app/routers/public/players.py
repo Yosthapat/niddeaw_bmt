@@ -14,7 +14,6 @@ from app.models.player import NemesisInfo, Player, PlayerCount, PlayerProfile, P
 from app.services import (
     court_id,
     elo_history,
-    pass_service,
     record_service,
     season_service,
     stats_service,
@@ -291,13 +290,11 @@ def list_player_matches(
 
 @router.get("/{player_id}/court-id", response_model=PublicCourtId | None)
 def get_court_id(player_id: UUID, supabase: SupabaseDep) -> PublicCourtId | None:
-    """Their NIDDEAW ID, or None when they never made one. Greyed
-    (`active` false) once the pass that made it has run out."""
+    """Their NIDDEAW LICENSE, or None when they never made one."""
     card = court_id.get(supabase, player_id)
     if card is None:
         return None
     return PublicCourtId(
         **card.model_dump(),
-        active=pass_service.runs_until(supabase, str(player_id)) is not None,
         best_streak=court_id.best_win_streak(supabase, player_id),
     )

@@ -1,9 +1,11 @@
-// NIDDEAW ID: a Pass holder's player card (backend services/court_id.py).
+// NIDDEAW LICENSE: a member's player card (backend services/court_id.py).
 // The types the API sends, the play style read off the six ratings, and
 // the gear catalogue the site ships in /gear (catalog.json + pictures).
 
 /** The card's name, in two parts: the second is drawn in the club's pink. */
 export const CARD_NAME: [string, string] = ['NIDDEAW', 'LICENSE']
+/** The card's edge: a member's pink, or the face of the pass card they wear. */
+export type CardSkin = 'member' | 'foil' | 'diamond'
 
 export type Hand = 'right' | 'left'
 export type GearSlot = 'racket' | 'shoe' | 'string' | 'grip'
@@ -35,13 +37,11 @@ export interface CourtId extends Omit<CourtIdIn, 'gear'> {
   updated_at?: string | null
 }
 export interface PublicCourtId extends CourtId {
-  active: boolean
   best_streak: number
 }
 export interface MyCourtId {
   player_id: string
   card: CourtId | null
-  editable: boolean
   best_streak: number
 }
 

@@ -1,7 +1,6 @@
 <script setup lang="ts">
-// A member's NIDDEAW ID on their profile, for everyone to see: how they say
-// they play, the club's numbers, their gear. Only for one written while a
-// pass ran; greyed once it has run out. Nothing at all without one.
+// A member's NIDDEAW LICENSE on their profile, for everyone to see: how they
+// say they play, the club's numbers, their gear. Nothing without one.
 import { computed, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { getPlayerCourtId } from '@/api/public'
@@ -39,10 +38,9 @@ const stats = computed(() => ({
     </p>
     <CourtIdCard
       :card="card"
-      :active="card.active"
       :player="profile.player"
       :stats="stats"
-      :skin="passStyles.cardOf(profile.player.id) ?? 'foil'"
+      :skin="passStyles.cardOf(profile.player.id) ?? 'member'"
     />
   </section>
 </template>

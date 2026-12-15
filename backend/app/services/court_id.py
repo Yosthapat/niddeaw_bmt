@@ -1,8 +1,7 @@
-"""NIDDEAW ID: a Pass holder's player card.
+"""NIDDEAW LICENSE: a member's player card.
 
-A holder writes how they play and what they play with; the card shows it
-beside numbers the club works out. Only a running pass may write it. Once
-the pass ends the card stays, read-only, and the profile greys it.
+A member writes how they play and what they play with; the card shows it
+beside numbers the club works out, on their profile for everyone.
 
 Gear is either picked from the catalogue the site ships (with its own
 product picture) or typed by the member, who may then add their own

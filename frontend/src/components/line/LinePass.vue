@@ -14,10 +14,8 @@ import type { LinePass } from '@/api/line'
 import { apiErrorMessage } from '@/api/errors'
 import { useConfirmDialog } from '@/composables/useConfirmDialog'
 import { formatDate } from '@/utils/format'
-import { CARD_NAME } from '@/utils/courtId'
 import type { Locale } from '@/i18n'
 import PlayerAvatar from '@/components/players/PlayerAvatar.vue'
-import LinePassId from '@/components/line/LinePassId.vue'
 import LinePassNight from '@/components/line/LinePassNight.vue'
 import LinePassStats from '@/components/line/LinePassStats.vue'
 import LinePassStyle from '@/components/line/LinePassStyle.vue'
@@ -25,7 +23,7 @@ import CreditCardMark from '@/components/credit/CreditCardMark.vue'
 import { getWalletOffer } from '@/api/public'
 import type { CreditPackage } from '@/api/line'
 
-type Tab = 'perks' | 'id' | 'style' | 'stats' | 'night'
+type Tab = 'perks' | 'style' | 'stats' | 'night'
 const props = defineProps<{ token: string; name: string; avatarUrl?: string | null; tier?: string; code?: string; tab?: Tab }>()
 const emit = defineEmits<{ back: []; credit: [] }>()
 const { t, locale } = useI18n()
@@ -40,13 +38,12 @@ const search = ref('')
 const num = (n: number): string => n.toLocaleString('en-US', { maximumFractionDigits: 1 })
 const active = computed(() => !!data.value?.ends_at)
 const FRAMES = ['gold', 'neon', 'crown'] as const
-
 // The pages beyond the perks: the looks while a pass runs or once one is
 // earned; the numbers and tonight's picture only while it runs.
 const tab = ref<Tab>(props.tab ?? 'perks')
 const tabs = computed<Tab[]>(() => {
   if (!data.value) return []
-  if (active.value) return ['perks', 'id', 'style', 'stats', 'night']
+  if (active.value) return ['perks', 'style', 'stats', 'night']
   return data.value.frames_open.length || data.value.cards_open.length ? ['perks', 'style'] : []
 })
 const shownTab = computed<Tab>(() => (tabs.value.includes(tab.value) ? tab.value : 'perks'))
@@ -152,13 +149,6 @@ async function block(playerId: string): Promise<void> {
         :tier="tier"
         @saved="data = $event"
       />
-      <LinePassId
-        v-else-if="shownTab === 'id'"
-        :token="token"
-        :name="name"
-        :avatar-url="avatarUrl"
-        :card="data.card && data.cards_open.includes(data.card) ? data.card : null"
-      />
       <LinePassStats v-else-if="shownTab === 'stats'" :token="token" />
       <LinePassNight
         v-else-if="shownTab === 'night'"
@@ -200,10 +190,6 @@ async function block(playerId: string): Promise<void> {
               <span class="ic" aria-hidden="true">▣</span>
               <span class="min-w-0 flex-1"><b>{{ t('pass.perkCard') }}</b><small>{{ t('pass.perkCardHint') }}</small></span>
               <span class="foil-mini" aria-hidden="true"><img :src="`/tiers/${tier ?? 'beer'}.webp`" alt="" /></span>
-            </li>
-            <li class="perk">
-              <span class="ic" aria-hidden="true">🪪︎</span>
-              <span class="min-w-0 flex-1"><b>{{ t('pass.perkId', { name: CARD_NAME.join(' ') }) }}</b><small>{{ t('pass.perkIdHint') }}</small></span>
             </li>
           </ul>
         </div>
