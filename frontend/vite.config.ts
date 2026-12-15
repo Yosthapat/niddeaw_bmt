@@ -130,7 +130,7 @@ export default defineConfig({
         // phone that will run it. Precaching it would make every installed
         // phone download it, including the ones that keep the CSS hero.
         // Offline, the hero just stays CSS.
-        globIgnores: ['**/heroScene-*.js', '**/hero/cat-depth.png'],
+        globIgnores: ['**/heroScene-*.js', '**/hero/cat-depth.png', '**/gear/**'],
       },
       manifest: {
         name: 'นิดเดียว Badminton Club',

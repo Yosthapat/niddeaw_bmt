@@ -6,11 +6,12 @@ from datetime import UTC, datetime
 from typing import Any
 from uuid import UUID
 
-from fastapi import APIRouter, HTTPException, status
+from fastapi import APIRouter, HTTPException, UploadFile, status
 from supabase import Client
 
 from app.db_utils import rows
 from app.deps import LineMemberDep, SupabaseDep
+from app.models.court_id import CourtIdIn, GearSlot, MyCourtId
 from app.models.line import LineContext
 from app.models.niddeaw_pass import (
     LinePass,
@@ -23,7 +24,7 @@ from app.models.niddeaw_pass import (
     PassUpset,
 )
 from app.routers.line import _member
-from app.services import credit_service, pass_perks, pass_service
+from app.services import court_id, credit_service, pass_perks, pass_service
 
 router = APIRouter(prefix="/api/line/pass", tags=["line-pass"])
 
@@ -147,3 +148,54 @@ def my_night(supabase: SupabaseDep, member: LineMemberDep) -> PassNight | None:
         upset=PassUpset(rivals=_people(supabase, upset["rival_ids"]), odds=upset["odds"]) if upset else None,
         partner=_mate(supabase, found["partner"]),
     )
+
+
+# --- NIDDEAW ID: their player card ------------------------------------------
+
+
+def _my_card(supabase: Client, pid: str) -> MyCourtId:
+    return MyCourtId(
+        player_id=UUID(pid),
+        card=court_id.get(supabase, pid),
+        editable=pass_service.runs_until(supabase, pid) is not None,
+        best_streak=court_id.best_win_streak(supabase, pid),
+    )
+
+
+@router.get("/court-id", response_model=MyCourtId)
+def my_court_id(supabase: SupabaseDep, member: LineMemberDep) -> MyCourtId:
+    """Anyone may look (a card from an earlier pass stays theirs); only a
+    running pass may change it."""
+    return _my_card(supabase, str(_member(supabase, member).id))
+
+
+@router.put("/court-id", response_model=MyCourtId)
+def save_court_id(payload: CourtIdIn, supabase: SupabaseDep, member: LineMemberDep) -> MyCourtId:
+    pid = _holder(supabase, member)
+    court_id.save(supabase, pid, payload)
+    return _my_card(supabase, pid)
+
+
+@router.post("/court-id/photo/{slot}", response_model=MyCourtId)
+async def court_id_photo(slot: GearSlot, file: UploadFile, supabase: SupabaseDep, member: LineMemberDep) -> MyCourtId:
+    """Their own picture of gear they typed in (saved on the card first)."""
+    pid = _holder(supabase, member)
+    contents = await file.read(court_id.MAX_PHOTO_BYTES + 1)
+    if len(contents) > court_id.MAX_PHOTO_BYTES:
+        raise HTTPException(status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE, detail="รูปใหญ่เกินไป (ไม่เกิน 2MB)")
+    try:
+        court_id.set_photo(supabase, pid, slot, contents)
+    except LookupError:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT, detail="ใส่รูปได้เฉพาะอุปกรณ์ที่พิมพ์ชื่อเอง"
+        ) from None
+    except ValueError:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="ไฟล์นี้ไม่ใช่รูปภาพ") from None
+    return _my_card(supabase, pid)
+
+
+@router.delete("/court-id/photo/{slot}", response_model=MyCourtId)
+def clear_court_id_photo(slot: GearSlot, supabase: SupabaseDep, member: LineMemberDep) -> MyCourtId:
+    pid = _holder(supabase, member)
+    court_id.clear_photo(supabase, pid, slot)
+    return _my_card(supabase, pid)

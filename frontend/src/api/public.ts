@@ -1,5 +1,6 @@
 import { request } from './client'
 import { rememberedLineToken, type CreditPackage } from './line'
+import type { PublicCourtId } from '@/utils/courtId'
 import type {
   PaymentInfoResponse,
   Product,
@@ -45,6 +46,11 @@ export async function getPlayer(playerId: string): Promise<Player> {
 
 export async function getPlayerProfile(playerId: string): Promise<PlayerProfile> {
   return request(`/api/players/${playerId}/profile`)
+}
+
+/** Their NIDDEAW ID, or null when they never made one. */
+export async function getPlayerCourtId(playerId: string): Promise<PublicCourtId | null> {
+  return request(`/api/players/${playerId}/court-id`)
 }
 
 /** Every season the club has played, oldest first — empty before the first
