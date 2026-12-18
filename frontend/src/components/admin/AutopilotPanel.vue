@@ -9,7 +9,7 @@
  * Every change saves at once; there is no separate save button, because
  * the admin sets this standing on court with a racket in the other hand.
  */
-import { computed, ref, watch } from 'vue'
+import { computed, nextTick, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import * as adminApi from '@/api/admin'
 import { apiErrorMessage } from '@/api/errors'
@@ -24,6 +24,9 @@ const state = ref<AutopilotState | null>(null)
 const picked = ref<string[]>([])
 const lookahead = ref(1)
 const adding = ref('')
+// "+ เพิ่มคอร์ต" opens a name box with its own add button.
+const addOpen = ref(false)
+const addInput = ref<HTMLInputElement | null>(null)
 const saving = ref(false)
 const error = ref('')
 
@@ -89,10 +92,18 @@ async function toggleCourt(court: string): Promise<void> {
   if (isOn.value) await save(picked.value)
 }
 
+async function openAdd(): Promise<void> {
+  addOpen.value = true
+  await nextTick()
+  addInput.value?.focus()
+}
+
 async function addCourt(): Promise<void> {
   const name = adding.value.trim().slice(0, 12)
+  if (!name) return
   adding.value = ''
-  if (!name || picked.value.includes(name)) return
+  addOpen.value = false
+  if (picked.value.includes(name)) return
   picked.value = [...picked.value, name]
   if (isOn.value) await save(ordered(picked.value))
 }
@@ -138,14 +149,21 @@ async function setLookahead(n: number): Promise<void> {
       >
         {{ t('autopilot.court', { court: c }) }}
       </button>
-      <form class="flex" @submit.prevent="addCourt">
+      <button v-if="!addOpen" type="button" class="chip add" :disabled="saving" @click="openAdd">
+        {{ t('autopilot.addCourt') }}
+      </button>
+      <form v-else class="flex items-center gap-1.5" @submit.prevent="addCourt">
         <input
+          ref="addInput"
           v-model="adding"
-          class="add"
+          class="name"
           maxlength="12"
-          :placeholder="t('autopilot.addCourt')"
-          :aria-label="t('autopilot.addCourt')"
+          enterkeyhint="done"
+          :placeholder="t('autopilot.courtName')"
+          :aria-label="t('autopilot.courtName')"
         />
+        <button type="submit" class="chip go" :disabled="saving || !adding.trim()">{{ t('autopilot.add') }}</button>
+        <button type="button" class="chip" :aria-label="t('common.cancel')" @click="addOpen = false; adding = ''">✕</button>
       </form>
     </div>
 
@@ -209,13 +227,27 @@ async function setLookahead(n: number): Promise<void> {
   background: rgba(127, 240, 180, 0.12);
   color: #7ff0b4;
 }
-.add {
-  width: 92px;
+.chip.add {
+  border-style: dashed;
+  border-color: rgba(255, 255, 255, 0.35);
+  color: #fff;
+}
+.chip.go {
+  border-color: #23b574;
+  background: #23b574;
+  color: #0b1a12;
+  font-weight: 600;
+}
+.chip.go:disabled {
+  opacity: 0.4;
+}
+.name {
+  width: 120px;
   min-height: 34px;
   border-radius: 99px;
   padding: 0 12px;
   font-size: 13px;
-  border: 1px dashed rgba(255, 255, 255, 0.3);
+  border: 1px solid rgba(127, 240, 180, 0.6);
   background: transparent;
   color: #fff;
 }
