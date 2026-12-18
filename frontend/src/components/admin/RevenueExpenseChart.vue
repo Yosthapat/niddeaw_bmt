@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// Line chart: money in vs. money out, bucketed by day, month or year.
+// Line chart: money in vs. money out, bucketed by week, month or year.
 // Money in is session dues plus the shop's sales (confirmed + delivered
 // orders, on the Bangkok day they were placed), so one line is everything
 // that came in. The gap between the two lines is washed green where more
@@ -11,14 +11,15 @@
 // Both series are fetched once at their finest grain and bucketed here, so
 // switching the period is instant and costs no request. That's why expenses
 // come from the raw list rather than /expenses/summary: the summary is
-// month-only, and a day view can't be derived from it. Bucketing those same
+// month-only, and a week view can't be derived from it. Bucketing those same
 // rows by month gives the identical figures the summary would have.
 //
 // The fetch itself lives in stores/finance.ts, shared with the balance
 // donut below so the dashboard asks for each feed once.
 //
-// Only buckets that actually have movement are plotted. The club plays once
-// or twice a week, so a calendar-strict day view would be mostly empty bars
+// Weeks run Monday to Sunday, so a Friday night and its small hours after
+// midnight land in the same week. Only buckets that actually have movement
+// are plotted: a week with no play and no spending would be an empty bar
 // with the real ones squeezed between them. (So the x axis is evenly spaced
 // buckets, not calendar time.)
 //
@@ -54,13 +55,13 @@ const PROFIT_COLOR = '#4ade80' // --color-status-success
 const LOSS_COLOR = '#f87171' // --color-status-error
 const SURFACE = '#180e13' // --color-brand-surface: the ring around markers
 
-type Period = 'day' | 'month' | 'year'
+type Period = 'week' | 'month' | 'year'
 
-// Day is capped tighter than it could be: 14 play-days is about two months
-// of a twice-a-week club, and past that the points crowd the axis labels.
+// Twelve weeks is about three months; past that the points crowd the axis
+// labels on a phone.
 // Year is effectively "all of them" — a cap only so the axis can't run away
 // a decade from now.
-const BARS_SHOWN: Record<Period, number> = { day: 14, month: 6, year: 20 }
+const BARS_SHOWN: Record<Period, number> = { week: 12, month: 6, year: 20 }
 
 const period = ref<Period>('month')
 
@@ -75,7 +76,10 @@ const error = computed(() => {
 
 interface Bar {
   key: string
+  /** on the x axis: short */
   label: string
+  /** in the readout: a week says its dates, Monday to Sunday */
+  title: string
   revenue: number
   shop: number
   /** baht taken for club credit (less any paid back) */
@@ -85,23 +89,46 @@ interface Bar {
   dividend: number
 }
 
+function utcDate(key: string): Date {
+  const [y, m, d] = key.split('-').map(Number)
+  return new Date(Date.UTC(y, (m ?? 1) - 1, d ?? 1))
+}
+
+/** "2026-09-11" -> the Monday that starts its week, "2026-09-07". */
+function weekStart(isoDate: string): string {
+  const date = utcDate(isoDate.slice(0, 10))
+  date.setUTCDate(date.getUTCDate() - ((date.getUTCDay() + 6) % 7))
+  return date.toISOString().slice(0, 10)
+}
+
 /** "2026-09-11" -> the bucket it belongs to at this period. */
 function bucketKey(isoDate: string, p: Period): string {
-  if (p === 'day') return isoDate.slice(0, 10)
+  if (p === 'week') return weekStart(isoDate)
   return p === 'month' ? isoDate.slice(0, 7) : isoDate.slice(0, 4)
 }
 
 function bucketLabel(key: string, p: Period): string {
-  const [y, m, d] = key.split('-').map(Number)
-  if (p === 'year') {
-    return new Date(Date.UTC(y, 0, 1)).toLocaleDateString('th-TH', { year: 'numeric' })
-  }
-  const date = new Date(Date.UTC(y, (m ?? 1) - 1, d ?? 1))
-  return p === 'day'
-    ? // Numeric month, not the short name: 14 labels of "11 ก.ย." collide on
-      // a phone, and inside a two-week window "11/9" is unambiguous.
-      date.toLocaleDateString('th-TH', { day: 'numeric', month: 'numeric' })
-    : date.toLocaleDateString('th-TH', { month: 'short', year: '2-digit' })
+  const date = utcDate(key)
+  if (p === 'year') return date.toLocaleDateString('th-TH', { year: 'numeric', timeZone: 'UTC' })
+  return p === 'week'
+    ? // The week's Monday, numeric: 12 labels of "7 ก.ย." collide on a phone,
+      // and the readout spells the whole week out.
+      date.toLocaleDateString('th-TH', { day: 'numeric', month: 'numeric', timeZone: 'UTC' })
+    : date.toLocaleDateString('th-TH', { month: 'short', year: '2-digit', timeZone: 'UTC' })
+}
+
+/** The readout's name for a bucket: a week as "7–13 ก.ย. 69". */
+function bucketTitle(key: string, p: Period): string {
+  if (p !== 'week') return bucketLabel(key, p)
+  const start = utcDate(key)
+  const end = utcDate(key)
+  end.setUTCDate(end.getUTCDate() + 6)
+  const endText = end.toLocaleDateString('th-TH', { day: 'numeric', month: 'short', year: '2-digit', timeZone: 'UTC' })
+  const startText =
+    start.getUTCMonth() === end.getUTCMonth()
+      ? String(start.getUTCDate())
+      : start.toLocaleDateString('th-TH', { day: 'numeric', month: 'short', timeZone: 'UTC' })
+  return `${startText} – ${endText}`
 }
 
 const bars = computed<Bar[]>(() => {
@@ -135,6 +162,7 @@ const bars = computed<Bar[]>(() => {
     .map((key) => ({
       key,
       label: bucketLabel(key, p),
+      title: bucketTitle(key, p),
       revenue: revenueBy.get(key) ?? 0,
       shop: shopBy.get(key) ?? 0,
       credit: creditBy.get(key) ?? 0,
@@ -276,7 +304,7 @@ const shownBar = computed(() => bars.value[shownIndex.value] ?? null)
 /** Any shop sales on screen: without them the readout's shop line is noise. */
 const anyShop = computed(() => bars.value.some((b) => b.shop > 0 || b.credit !== 0))
 
-// Day view packs 14 labels into the same axis six months use. Printing every
+// Week view packs 12 labels into the same axis six months use. Printing every
 // other one keeps them apart; the points themselves stay one per bucket.
 //
 // Counted from the newest point rather than the oldest: the most recent
@@ -307,7 +335,7 @@ const net = computed(() => totalRevenue.value - totalExpense.value)
       <div class="hud-panel relative flex border border-brand-pink/25 bg-brand-surface p-1 text-xs">
         <SlidePill :watch-key="period" tone="pink" />
         <button
-          v-for="p in (['day', 'month', 'year'] as const)"
+          v-for="p in (['week', 'month', 'year'] as const)"
           :key="p"
           type="button"
           :data-pill-on="period === p ? '' : undefined"
@@ -430,7 +458,7 @@ const net = computed(() => totalRevenue.value - totalExpense.value)
            in words, so nothing rests on reading a line's height or a color. -->
       <div v-if="shownBar" class="mt-2 rounded-lg border border-white/10 bg-white/[0.03] px-3 py-2.5 text-xs" role="status">
         <div class="flex items-baseline justify-between gap-3">
-          <span class="font-semibold text-white/85">{{ shownBar.label }}</span>
+          <span class="font-semibold text-white/85">{{ shownBar.title }}</span>
           <span class="text-white/40">{{ picked === null ? t('dashboard.chartLatest') : '' }}</span>
         </div>
         <dl class="mt-1.5 grid grid-cols-[1fr_auto] gap-x-4 gap-y-1">
