@@ -1035,7 +1035,7 @@ export default {
     totalSessions: 'Session ทั้งหมด',
     revenueExpenseChart: 'รายรับ-รายจ่าย',
     period: {
-      day: 'รายวัน',
+      week: 'รายสัปดาห์',
       month: 'รายเดือน',
       year: 'รายปี',
     },

@@ -1038,7 +1038,7 @@ export default {
     totalSessions: 'Total Sessions',
     revenueExpenseChart: 'Revenue vs. expenses',
     period: {
-      day: 'Daily',
+      week: 'Weekly',
       month: 'Monthly',
       year: 'Yearly',
     },
