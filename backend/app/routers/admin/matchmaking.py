@@ -543,8 +543,9 @@ def _session_row(supabase: Client, session_id: UUID) -> dict[str, Any]:
 
 def _autopilot_state(supabase: Client, session: dict[str, Any]) -> AutopilotState:
     courts, lookahead = autopilot.settings(session)
-    # What to offer when it's off: the courts tonight's matches have used,
-    # else the last night that ran the autopilot, else three.
+    # What to tick when it's off: the courts tonight's matches have used,
+    # else the last night that ran the autopilot, else none — the panel
+    # always offers courts 1-5 and the admin picks the ones open tonight.
     used = sorted(
         {
             str(m["court"])
@@ -567,7 +568,7 @@ def _autopilot_state(supabase: Client, session: dict[str, Any]) -> AutopilotStat
     return AutopilotState(
         courts=courts,
         lookahead=lookahead if courts else max(lookahead, 1),
-        suggested_courts=courts or used or last or ["1", "2", "3"],
+        suggested_courts=courts or used or last,
     )
 
 

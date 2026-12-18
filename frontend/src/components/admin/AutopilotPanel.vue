@@ -27,9 +27,13 @@ const adding = ref('')
 const saving = ref(false)
 const error = ref('')
 
+// The club's five courts are always on offer; tick the ones open tonight.
+// A court by another name ("+ เพิ่มคอร์ต") joins them.
+const COURTS = ['1', '2', '3', '4', '5']
+
 const isOn = computed(() => !!state.value?.courts)
 const choices = computed(() => {
-  const all = [...(state.value?.suggested_courts ?? []), ...picked.value]
+  const all = [...COURTS, ...(state.value?.suggested_courts ?? []), ...picked.value]
   return [...new Set(all)].sort((a, b) => a.length - b.length || a.localeCompare(b))
 })
 

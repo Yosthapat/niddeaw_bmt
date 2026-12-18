@@ -187,8 +187,17 @@ def test_settings_are_checked(client: TestClient, db: MiniSupabase) -> None:
     assert put({"courts": ["1"]}).status_code in (400, 409)
     db.tables["sessions"][0]["status"] = "open"
     state = client.get(f"{MM}/autopilot", params={"session_id": SESSION_ID}, headers=admin()).json()
-    assert state["courts"] is None and state["suggested_courts"]
+    assert state["courts"] is None and state["lookahead"] >= 1
 
+
+def test_a_first_night_ticks_no_court(client: TestClient, db: MiniSupabase) -> None:
+    """No court used tonight and no night before ran the autopilot: nothing is
+    ticked, and the admin picks tonight's courts from the panel's 1-5."""
+    db.tables["matches"] = [m for m in db.tables["matches"] if m["session_id"] != SESSION_ID]
+    for s in db.tables["sessions"]:
+        s["auto_courts"] = None
+    state = client.get(f"{MM}/autopilot", params={"session_id": SESSION_ID}, headers=admin()).json()
+    assert state["courts"] is None and state["suggested_courts"] == []
 
 def test_the_line_card_shows_the_courts_and_the_next_match(
     client: TestClient, db: MiniSupabase
