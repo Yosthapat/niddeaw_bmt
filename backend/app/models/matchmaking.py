@@ -1,8 +1,8 @@
 from datetime import date, datetime
-from typing import Literal, Self
+from typing import Annotated, Literal, Self
 from uuid import UUID
 
-from pydantic import BaseModel, model_validator
+from pydantic import BaseModel, Field, StringConstraints, model_validator
 
 from app.models.match import TEAM_SIZE_BY_TYPE, MatchStatus, MatchType
 
@@ -109,6 +109,10 @@ class QueueEntry(BaseModel):
     status: MatchStatus
     court: str | None = None
     match_no: int | None = None
+    # Started or paired by the autopilot (db/migrations/0057): the 🤖 tag.
+    autopilot: bool = False
+    # in_progress only: when it went on court, for "เล่นมา 31 นาที".
+    started_at: datetime | None = None
 
 
 class WaitingEntry(BaseModel):
@@ -162,3 +166,29 @@ class LiveQueueResponse(BaseModel):
     queued: list[QueueEntry]
     waiting: list[WaitingEntry]
     avg_match_duration_minutes: float
+
+
+CourtName = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=12)]
+
+
+class AutopilotSet(BaseModel):
+    """courts None turns the autopilot off; a list turns it on with those
+    courts, filled in that order."""
+
+    session_id: UUID
+    courts: Annotated[list[CourtName], Field(min_length=1, max_length=12)] | None
+    lookahead: Annotated[int, Field(ge=0, le=3)] = 1
+
+    @model_validator(mode="after")
+    def _distinct(self) -> Self:
+        if self.courts is not None and len(set(self.courts)) != len(self.courts):
+            raise ValueError("ชื่อคอร์ตซ้ำกัน")
+        return self
+
+
+class AutopilotState(BaseModel):
+    # None: off.
+    courts: list[str] | None
+    lookahead: int
+    # What the court picker starts from while it's off.
+    suggested_courts: list[str]

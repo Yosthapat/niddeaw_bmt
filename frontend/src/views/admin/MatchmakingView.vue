@@ -25,6 +25,7 @@ import { useLineLinksStore } from '@/stores/lineLinks'
 import { apiErrorMessage } from '@/api/errors'
 import CreditCardMark from '@/components/credit/CreditCardMark.vue'
 import TeamNames from '@/components/players/TeamNames.vue'
+import AutopilotPanel from '@/components/admin/AutopilotPanel.vue'
 
 const { t, locale } = useI18n()
 const { confirm } = useConfirmDialog()
@@ -602,6 +603,10 @@ async function moveMatch(matchId: string, direction: 'up' | 'down'): Promise<voi
 const pauseBusy = ref<string | null>(null)
 const pauseError = ref<string | null>(null)
 const now = ref(Date.now())
+// A court frees only when someone records the result: a match on far longer
+// than a game takes has most likely ended with nobody pressing.
+const LONG_MATCH = 25
+const playedMinutes = (at: string): number => Math.max(0, Math.floor((now.value - new Date(at).getTime()) / 60000))
 const restMinutes = (at: string): number => Math.max(0, Math.floor((now.value - new Date(at).getTime()) / 60000))
 async function setResting(playerId: string, rest: boolean): Promise<void> {
   const sessionId = sessionsStore.currentSessionId
@@ -640,6 +645,7 @@ const pollControls = usePolling(refreshQueue, 7000)
     <p v-else-if="queueError" class="mt-8 text-sm text-status-error">{{ queueError }}</p>
 
     <template v-else-if="queue">
+      <AutopilotPanel :session-id="sessionsStore.currentSessionId" class="mt-6" @changed="refreshQueue" />
       <section class="mt-6">
         <h2 class="text-sm font-semibold text-white/70">{{ t('matchmaking.inProgress') }} ({{ queue.in_progress.length }})</h2>
         <ul class="mt-2 space-y-2">
@@ -693,6 +699,13 @@ const pollControls = usePolling(refreshQueue, 7000)
                 </div>
                 <span class="text-center font-medium text-white/80"><TeamNames :ids="m.team2_player_ids" :name-of="nameOf" /></span>
               </div>
+            </div>
+            <!-- how long it's been on, and whether the autopilot put it there -->
+            <div v-if="m.started_at || m.autopilot" class="mt-2 flex flex-wrap items-center justify-center gap-1.5 text-xs">
+              <span v-if="m.autopilot" class="bot-tag">🤖 {{ t('matchmaking.autoTag') }}</span>
+              <span v-if="m.started_at" :class="playedMinutes(m.started_at) >= LONG_MATCH ? 'long-tag' : 'text-white/45'">
+                ⏱ {{ t('matchmaking.playingFor', { min: playedMinutes(m.started_at) }) }}<template v-if="playedMinutes(m.started_at) >= LONG_MATCH"> · {{ t('matchmaking.longMatch') }}</template>
+              </span>
             </div>
             <div class="mt-2 flex items-center justify-center gap-2">
               <RouterLink
@@ -753,6 +766,7 @@ const pollControls = usePolling(refreshQueue, 7000)
                 class="mb-2 ml-2 font-mono text-xs font-semibold text-white/45"
                 :title="t('matches.matchNo', { n: m.match_no })"
               >#{{ m.match_no }}</span>
+              <span v-if="m.autopilot" class="bot-tag mb-2 ml-2">🤖 {{ t('matchmaking.autoTag') }}</span>
               <div class="flex items-center justify-between gap-3">
                 <div class="flex flex-1 flex-col items-center gap-1.5">
                   <div class="flex gap-2">
@@ -1345,6 +1359,21 @@ const pollControls = usePolling(refreshQueue, 7000)
 </template>
 
 <style scoped>
+.bot-tag {
+  display: inline-flex;
+  align-items: center;
+  border-radius: 99px;
+  padding: 1px 8px;
+  font-size: 11px;
+  line-height: 1.6;
+  background: rgba(140, 160, 255, 0.12);
+  border: 1px solid rgba(160, 175, 255, 0.45);
+  color: #b8c3ff;
+}
+.long-tag {
+  color: #ffc85a;
+  font-weight: 600;
+}
 .line-tag,
 .flag-tag {
   display: inline-flex;

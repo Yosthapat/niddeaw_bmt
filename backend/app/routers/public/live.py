@@ -5,7 +5,7 @@ from fastapi import APIRouter
 from app.db_utils import rows
 from app.deps import SupabaseDep
 from app.models.matchmaking import LiveQueueResponse, WaitingEntry
-from app.services import queue_service
+from app.services import autopilot, queue_service
 
 router = APIRouter(prefix="/api/live", tags=["public-live"])
 
@@ -36,6 +36,8 @@ def live_status(supabase: SupabaseDep) -> LiveQueueResponse:
         )
 
     session_id = UUID(session_rows[0]["id"])
+    # The court-side screen polls this: a safety net for the autopilot.
+    autopilot.nudge(supabase, session_id)
     queue = queue_service.build_queue(supabase, session_id)
 
     # Auto-suggested pairings stay admin-only (see LiveQueueResponse), but the

@@ -441,7 +441,8 @@ export interface LineMatch {
   match_id: string
   match_no: number | null
   court: string | null
-  status: 'in_progress' | 'completed'
+  status: 'queued' | 'in_progress' | 'completed'
+  /** in_progress: when it went on court; queued: when it was paired. */
   started_at: string
   /** Their own side, them first. */
   mates: LineMatchPlayer[]
@@ -456,19 +457,47 @@ export interface LineMatch {
   reported_by_me: boolean
   reported_at: string | null
   flagged_by_me: boolean
+  /** Put on court (or paired) by the autopilot. */
+  autopilot: boolean
 }
 
-/** Their match on court now, or the one they just finished; null for neither. */
-export function getMyMatch(token: string): Promise<{ match: LineMatch | null }> {
+export interface CourtNow {
+  court: string
+  /** null: standing free */
+  started_at: string | null
+  match_no: number | null
+  mine: boolean
+}
+
+export interface LineMatchState {
+  /** On court now, or just finished. */
+  match: LineMatch | null
+  /** The pairing they're queued in. */
+  next: LineMatch | null
+  checked_in: boolean
+  /** checked in and not resting */
+  ready: boolean
+  rest_since: string | null
+  autopilot: boolean
+  courts: CourtNow[]
+}
+
+/** Their night on court: the match they're in, the next one, resting or not. */
+export function getMyMatch(token: string): Promise<LineMatchState> {
   return request('/api/line/match', auth(token))
 }
 
 /** The first press in the match counts, at once. A late one gets a 409. */
-export function recordMyMatch(token: string, matchId: string, outcome: MatchOutcome): Promise<{ match: LineMatch | null }> {
+export function recordMyMatch(token: string, matchId: string, outcome: MatchOutcome): Promise<LineMatchState> {
   return request(`/api/line/match/${matchId}/result`, { ...auth(token), method: 'POST', body: JSON.stringify({ outcome }) })
 }
 
 /** "ผลไม่ถูก": tells the admin; the result stays until they correct it. */
-export function flagMyMatch(token: string, matchId: string): Promise<{ match: LineMatch | null }> {
+export function flagMyMatch(token: string, matchId: string): Promise<LineMatchState> {
   return request(`/api/line/match/${matchId}/flag`, { ...auth(token), method: 'POST' })
+}
+
+/** "พร้อมเล่น" off = resting: left out of pairings until switched back on. */
+export function setMyReady(token: string, ready: boolean): Promise<LineMatchState> {
+  return request('/api/line/match/ready', { ...auth(token), method: 'POST', body: JSON.stringify({ ready }) })
 }

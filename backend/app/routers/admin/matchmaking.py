@@ -9,6 +9,8 @@ from app.db_utils import rows
 from app.deps import AdminDep, SupabaseDep
 from app.models.match import TEAM_SIZE_BY_TYPE, Match, MatchResultFlag, MatchResultSubmit, Winner
 from app.models.matchmaking import (
+    AutopilotSet,
+    AutopilotState,
     LockedPair,
     LockedPairCreate,
     MatchmakingConfirmRequest,
@@ -19,6 +21,7 @@ from app.models.matchmaking import (
     MatchmakingSwapRequest,
 )
 from app.services import (
+    autopilot,
     elo_service,
     match_result,
     matchmaking_service,
@@ -72,6 +75,7 @@ def suggest(
 
 @router.get("/queue", response_model=MatchmakingQueueResponse)
 def queue(session_id: UUID, supabase: SupabaseDep, admin: AdminDep) -> MatchmakingQueueResponse:
+    autopilot.nudge(supabase, session_id)
     return queue_service.build_queue(supabase, session_id)
 
 
@@ -93,33 +97,18 @@ def confirm(payload: MatchmakingConfirmRequest, supabase: SupabaseDep, admin: Ad
             detail="ผู้เล่นบางคนถูกจับคู่ไว้ในแมตช์อื่นอยู่แล้ว",
         )
 
-    round_no = queue_service.current_round_no(supabase, payload.session_id)
-    now = datetime.now(timezone.utc).isoformat()
-
-    match_row = {
-        "session_id": str(payload.session_id),
-        "type": payload.type,
-        "team1_player_ids": [str(pid) for pid in payload.team1_player_ids],
-        "team2_player_ids": [str(pid) for pid in payload.team2_player_ids],
-        "status": payload.status,
-        "court": payload.court,
-        "created_at": now,
-        "updated_at": now,
-    }
-    match_result = supabase.table("matches").insert(match_row).execute()
-    match_result_rows = rows(match_result)
-    match_id = match_result_rows[0]["id"]
-
-    history_rows: list[dict[str, Any]] = matchmaking_service.build_pairing_history_rows(
-        tuple(payload.team1_player_ids), tuple(payload.team2_player_ids), round_no
+    created = queue_service.insert_match(
+        supabase,
+        payload.session_id,
+        list(payload.team1_player_ids),
+        list(payload.team2_player_ids),
+        status=payload.status,
+        court=payload.court,
+        match_type=payload.type,
     )
-    for row in history_rows:
-        row["session_id"] = str(payload.session_id)
-        row["match_id"] = match_id
-    if history_rows:
-        supabase.table("pairing_history").insert(history_rows).execute()
-
-    return Match.model_validate(match_result_rows[0])
+    # A court may be standing free waiting for exactly this.
+    autopilot.run(supabase, payload.session_id)
+    return Match.model_validate(created)
 
 
 @router.patch("/matches/{match_id}", response_model=Match)
@@ -348,7 +337,7 @@ def cancel_match(match_id: UUID, supabase: SupabaseDep, admin: AdminDep) -> None
     queued or in_progress, so a completed match's result/ELO history can't
     be erased by mistake. pairing_history rows cascade-delete with the
     match."""
-    match_result = supabase.table("matches").select("status").eq("id", str(match_id)).limit(1).execute()
+    match_result = supabase.table("matches").select("status, session_id").eq("id", str(match_id)).limit(1).execute()
     match_rows = rows(match_result)
     if not match_rows:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Match not found")
@@ -358,6 +347,8 @@ def cancel_match(match_id: UUID, supabase: SupabaseDep, admin: AdminDep) -> None
             detail="Only a queued or in-progress match can be cancelled",
         )
     supabase.table("matches").delete().eq("id", str(match_id)).execute()
+    # a cancelled match on court leaves its court free
+    autopilot.run(supabase, match_rows[0]["session_id"])
 
 
 @router.post("/matches/{match_id}/start", response_model=Match)
@@ -443,7 +434,10 @@ def submit_result(
     #
     # The claim-then-apply order and the 409 for a second press live in
     # match_result.record, shared with members recording in LINE.
-    return Match.model_validate(match_result.record(supabase, match_row, payload.winner))
+    recorded = match_result.record(supabase, match_row, payload.winner)
+    # The court is free: with the autopilot on, the next match goes on it.
+    autopilot.run(supabase, match_row["session_id"])
+    return Match.model_validate(recorded)
 
 
 @router.patch("/matches/{match_id}/result", response_model=Match)
@@ -538,3 +532,58 @@ def dismiss_result_flags(match_id: UUID, supabase: SupabaseDep, admin: AdminDep)
     ELO stay exactly as they were."""
     _load_match(supabase, match_id)
     match_result.clear_flags(supabase, match_id)
+
+
+def _session_row(supabase: Client, session_id: UUID) -> dict[str, Any]:
+    found = rows(supabase.table("sessions").select("*").eq("id", str(session_id)).limit(1).execute())
+    if not found:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Session not found")
+    return found[0]
+
+
+def _autopilot_state(supabase: Client, session: dict[str, Any]) -> AutopilotState:
+    courts, lookahead = autopilot.settings(session)
+    # What to offer when it's off: the courts tonight's matches have used,
+    # else the last night that ran the autopilot, else three.
+    used = sorted(
+        {
+            str(m["court"])
+            for m in rows(supabase.table("matches").select("court").eq("session_id", str(session["id"])).execute())
+            if m.get("court")
+        },
+        key=lambda c: (len(c), c),
+    )
+    last: list[str] = []
+    if not used:
+        before = rows(
+            supabase.table("sessions")
+            .select("*")
+            .neq("id", str(session["id"]))
+            .order("date", desc=True)
+            .limit(20)
+            .execute()
+        )
+        last = next((list(s["auto_courts"]) for s in before if s.get("auto_courts")), [])
+    return AutopilotState(
+        courts=courts,
+        lookahead=lookahead if courts else max(lookahead, 1),
+        suggested_courts=courts or used or last or ["1", "2", "3"],
+    )
+
+
+@router.get("/autopilot", response_model=AutopilotState)
+def get_autopilot(session_id: UUID, supabase: SupabaseDep, admin: AdminDep) -> AutopilotState:
+    return _autopilot_state(supabase, _session_row(supabase, session_id))
+
+
+@router.put("/autopilot", response_model=AutopilotState)
+def set_autopilot(payload: AutopilotSet, supabase: SupabaseDep, admin: AdminDep) -> AutopilotState:
+    """Turns the autopilot on (with tonight's courts), changes its courts,
+    or turns it off (courts null). Off stops it starting anything new;
+    matches on court carry on as they are."""
+    ensure_session_open(supabase, payload.session_id)
+    supabase.table("sessions").update(
+        {"auto_courts": payload.courts, "auto_lookahead": payload.lookahead}
+    ).eq("id", str(payload.session_id)).execute()
+    autopilot.run(supabase, payload.session_id)
+    return _autopilot_state(supabase, _session_row(supabase, payload.session_id))

@@ -28,7 +28,7 @@ class LineMatch(BaseModel):
     match_id: UUID
     match_no: int | None = None
     court: str | None = None
-    status: Literal["in_progress", "completed"]
+    status: Literal["queued", "in_progress", "completed"]
     # When the admin pressed เริ่มแข่ง (the match's last write before its
     # result), for "เล่นมา 12 นาที".
     started_at: datetime
@@ -45,12 +45,35 @@ class LineMatch(BaseModel):
     reported_by_me: bool = False
     reported_at: datetime | None = None
     flagged_by_me: bool = False
+    # Put on court (or paired) by the autopilot: "ถึงคิวคุณแล้ว".
+    autopilot: bool = False
+
+
+class CourtNow(BaseModel):
+    """One court tonight: what's on it, for "คอร์ต 1 · 9′"."""
+
+    court: str
+    # None: standing free.
+    started_at: datetime | None = None
+    match_no: int | None = None
+    mine: bool = False
 
 
 class LineMatchState(BaseModel):
-    """None when they have no match on court and none that just finished."""
-
+    # On court now, or just finished; None for neither.
     match: LineMatch | None = None
+    # The pairing they're queued in, if any.
+    next: LineMatch | None = None
+    checked_in: bool = False
+    # Checked in and not resting.
+    ready: bool = False
+    rest_since: datetime | None = None
+    autopilot: bool = False
+    courts: list[CourtNow] = []
+
+
+class LineReadyIn(BaseModel):
+    ready: bool
 
 
 class LineMatchResultIn(BaseModel):

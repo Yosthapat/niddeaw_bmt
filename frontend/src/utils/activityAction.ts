@@ -32,6 +32,7 @@ const ROUTES: [string, RegExp, string][] = [
   ['POST', /^\/api\/admin\/matchmaking\/matches\/[^/]+\/start$/, 'startMatch'],
   ['POST', /^\/api\/admin\/matchmaking\/matches\/[^/]+\/result$/, 'recordResult'],
   ['PATCH', /^\/api\/admin\/matchmaking\/matches\/[^/]+\/result$/, 'editResult'],
+  ['PUT', /^\/api\/admin\/matchmaking\/autopilot$/, 'setAutopilot'],
   ['DELETE', /^\/api\/admin\/matchmaking\/matches\/[^/]+\/result-flags$/, 'dismissResultFlags'],
   ['POST', /^\/api\/admin\/billing\/close-session\/[^/]+$/, 'closeSession'],
   ['POST', /^\/api\/admin\/billing\/player\/[^/]+\/[^/]+$/, 'billPlayer'],

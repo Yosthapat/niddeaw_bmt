@@ -20,6 +20,7 @@ import type {
   Expense,
   ExpenseCategory,
   IncomeSource,
+  AutopilotState,
   LockedPair,
   LoginCredentials,
   LoginResponse,
@@ -198,6 +199,18 @@ export async function editMatchResult(matchId: string, winner: MatchWinner): Pro
   return request(`/api/admin/matchmaking/matches/${matchId}/result`, {
     method: 'PATCH',
     body: JSON.stringify({ winner }),
+  })
+}
+
+export async function getAutopilot(sessionId: string): Promise<AutopilotState> {
+  return request(`/api/admin/matchmaking/autopilot?session_id=${sessionId}`)
+}
+
+/** courts null turns it off; matches on court carry on either way. */
+export async function setAutopilot(sessionId: string, courts: string[] | null, lookahead: number): Promise<AutopilotState> {
+  return request('/api/admin/matchmaking/autopilot', {
+    method: 'PUT',
+    body: JSON.stringify({ session_id: sessionId, courts, lookahead }),
   })
 }
 

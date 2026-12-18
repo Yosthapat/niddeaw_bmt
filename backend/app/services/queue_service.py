@@ -7,7 +7,7 @@ functions do talk to Supabase directly.
 """
 
 from concurrent.futures import ThreadPoolExecutor
-from datetime import datetime
+from datetime import UTC, datetime
 from typing import Any
 from uuid import UUID
 
@@ -219,8 +219,10 @@ def _fetch_queue_entries(
         # The numbered view, not the table: these cards show the match number
         # and PostgREST has no window function to compute it. See
         # db/migrations/0025_matches_numbered.sql.
+        # "*" rather than naming autopilot, so the queue still loads on a
+        # database that has not had 0057_autopilot.sql run yet.
         supabase.table("matches_numbered")
-        .select("id, team1_player_ids, team2_player_ids, status, court, match_no")
+        .select("*")
         .eq("session_id", str(session_id))
         .eq("status", match_status)
         .execute()
@@ -236,6 +238,8 @@ def _fetch_queue_entries(
             status=row["status"],
             court=row.get("court"),
             match_no=row.get("match_no"),
+            autopilot=bool(row.get("autopilot")),
+            started_at=row.get("updated_at") if row["status"] == "in_progress" else None,
         )
         for row in ordered
     ]
@@ -363,3 +367,43 @@ def _pairs_tonight(history: list[matchmaking_service.PairHistoryEntry]) -> list[
             )
         )
     return out
+
+
+def insert_match(
+    supabase: Client,
+    session_id: UUID,
+    team1: list[UUID],
+    team2: list[UUID],
+    *,
+    status: str,
+    court: str | None,
+    match_type: str | None = None,
+    autopilot: bool = False,
+) -> dict[str, Any]:
+    """Creates a match and the pairing_history rows that let the fairness
+    lookback see it — what confirming a pairing does, shared with the
+    autopilot so a match it makes counts the same as the admin's."""
+    round_no = current_round_no(supabase, session_id)
+    now = datetime.now(UTC).isoformat()
+    row: dict[str, Any] = {
+        "session_id": str(session_id),
+        "type": match_type or ("double" if len(team1) == 2 else "single"),
+        "team1_player_ids": [str(pid) for pid in team1],
+        "team2_player_ids": [str(pid) for pid in team2],
+        "status": status,
+        "court": court,
+        "created_at": now,
+        "updated_at": now,
+    }
+    if autopilot:  # only written when set: a database without 0057 has no column
+        row["autopilot"] = True
+    created = rows(supabase.table("matches").insert(row).execute())[0]
+    history_rows: list[dict[str, Any]] = matchmaking_service.build_pairing_history_rows(
+        tuple(team1), tuple(team2), round_no
+    )
+    for h in history_rows:
+        h["session_id"] = str(session_id)
+        h["match_id"] = created["id"]
+    if history_rows:
+        supabase.table("pairing_history").insert(history_rows).execute()
+    return created
