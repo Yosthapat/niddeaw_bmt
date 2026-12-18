@@ -1741,6 +1741,8 @@ export default {
     courts: "Tonight's courts (tap to add/remove)",
     court: 'Court {court}',
     addCourt: '+ add court',
+    courtName: 'Court name, e.g. 6',
+    add: 'Add',
     lookahead: 'Pair ahead',
     pairs: 'match(es) so players know',
     less: 'Fewer',
