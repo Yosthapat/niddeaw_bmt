@@ -8,12 +8,16 @@
  * After that the result is the admin's to change: a member can only flag
  * it ("⚑ แจ้งแอดมิน"), which changes nothing by itself.
  *
- * Shows nothing when they have no match on court and none just finished.
+ * With the autopilot on it is also how they hear it's their turn: "คู่ถัดไป
+ * ของคุณ" while they wait, a big "คอร์ต 2" once they're put on, and the
+ * พร้อมเล่น / พัก switch that keeps them out of pairings while they rest.
+ *
+ * Shows nothing when they aren't checked in and have no match.
  */
-import { computed, onUnmounted, ref } from 'vue'
+import { computed, onUnmounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import * as lineApi from '@/api/line'
-import type { LineMatch, LineMatchPlayer, MatchOutcome } from '@/api/line'
+import type { LineMatch, LineMatchPlayer, LineMatchState, MatchOutcome } from '@/api/line'
 import { ApiError } from '@/api/client'
 import { apiErrorMessage } from '@/api/errors'
 import { usePolling } from '@/composables/usePolling'
@@ -22,7 +26,8 @@ import PlayerAvatar from '@/components/players/PlayerAvatar.vue'
 const props = defineProps<{ token: string }>()
 const { t, locale } = useI18n()
 
-const match = ref<LineMatch | null>(null)
+const state = ref<LineMatchState | null>(null)
+const match = computed<LineMatch | null>(() => state.value?.match ?? null)
 const asking = ref<MatchOutcome | null>(null)
 const busy = ref(false)
 const error = ref('')
@@ -31,7 +36,7 @@ const now = ref(Date.now())
 async function load(): Promise<void> {
   if (!props.token || busy.value) return
   try {
-    match.value = (await lineApi.getMyMatch(props.token)).match
+    state.value = await lineApi.getMyMatch(props.token)
   } catch {
     // a missed poll keeps what is on screen; the next one catches up
   }
@@ -43,9 +48,39 @@ onUnmounted(() => clearInterval(tick))
 
 const names = (ps: LineMatchPlayer[]): string => ps.map((p) => p.nickname).join(' + ')
 const signed = (n: number): string => (n > 0 ? `+${n}` : n < 0 ? `−${Math.abs(n)}` : '±0')
-const minutes = computed(() =>
-  match.value ? Math.max(0, Math.floor((now.value - new Date(match.value.started_at).getTime()) / 60000)) : 0,
+const since = (iso: string | null | undefined): number =>
+  iso ? Math.max(0, Math.floor((now.value - new Date(iso).getTime()) / 60000)) : 0
+const minutes = computed(() => since(match.value?.started_at))
+// A court frees only when someone records the result.
+const LONG_MATCH = 25
+// "ถึงคิวคุณแล้ว": the autopilot just put them on.
+const CALLED_FOR = 3
+const called = computed(
+  () => match.value?.status === 'in_progress' && match.value.autopilot && minutes.value < CALLED_FOR,
 )
+// Buzz once when they're put on court while the page is open.
+watch(
+  () => (match.value?.status === 'in_progress' ? match.value.match_id : null),
+  (id, before) => {
+    if (id && before !== undefined && id !== before && called.value) navigator.vibrate?.([200, 100, 200])
+  },
+)
+const longest = computed(() => {
+  const on = (state.value?.courts ?? []).filter((c) => c.started_at)
+  return on.length ? on.reduce((a, b) => (since(a.started_at) >= since(b.started_at) ? a : b)).court : null
+})
+
+async function setReady(ready: boolean): Promise<void> {
+  busy.value = true
+  error.value = ''
+  try {
+    state.value = await lineApi.setMyReady(props.token, ready)
+  } catch (e) {
+    error.value = apiErrorMessage(e, t('lineMatch.failed'))
+  } finally {
+    busy.value = false
+  }
+}
 const clock = (iso: string | null): string =>
   iso
     ? new Date(iso).toLocaleTimeString(locale.value === 'th' ? 'th-TH' : 'en-GB', {
@@ -80,7 +115,7 @@ async function confirm(): Promise<void> {
   busy.value = true
   error.value = ''
   try {
-    match.value = (await lineApi.recordMyMatch(props.token, m.match_id, asking.value)).match
+    state.value = await lineApi.recordMyMatch(props.token, m.match_id, asking.value)
     asking.value = null
   } catch (e) {
     asking.value = null
@@ -98,7 +133,7 @@ async function flag(): Promise<void> {
   busy.value = true
   error.value = ''
   try {
-    match.value = (await lineApi.flagMyMatch(props.token, m.match_id)).match
+    state.value = await lineApi.flagMyMatch(props.token, m.match_id)
   } catch (e) {
     error.value = apiErrorMessage(e, t('lineMatch.failed'))
   } finally {
@@ -133,9 +168,16 @@ const doneLine = computed(() => {
 </script>
 
 <template>
-  <section v-if="match" class="w-full text-left" aria-live="polite">
+  <section v-if="state && (match || state.next || state.checked_in)" class="flex w-full flex-col gap-2.5 text-left" aria-live="polite">
+    <!-- just put on court by the autopilot -->
+    <div v-if="called && match" class="call" role="status">
+      <p class="k">{{ t('lineMatch.called') }}</p>
+      <p class="cno">{{ match.court ? t('lineMatch.court', { court: match.court }) : t('lineMatch.title') }}</p>
+      <p class="sm">{{ names(match.mates) }} vs {{ names(match.opponents) }}</p>
+    </div>
+
     <!-- on court: who's playing, and the three buttons -->
-    <div v-if="match.status === 'in_progress'" class="mcard">
+    <div v-if="match && match.status === 'in_progress'" class="mcard">
       <div class="mh">
         <b>{{ where || t('lineMatch.title') }}</b>
         <span class="live">{{ t('lineMatch.playing', { min: minutes }) }}</span>
@@ -161,11 +203,12 @@ const doneLine = computed(() => {
         <button type="button" class="b draw" :disabled="busy" @click="asking = 'draw'">{{ t('lineMatch.draw') }}<small aria-hidden="true">🤝</small></button>
         <button type="button" class="b lose" :disabled="busy" @click="asking = 'lose'">{{ t('lineMatch.lose') }}<small aria-hidden="true">😵</small></button>
       </div>
-      <p class="hint">{{ t('lineMatch.hint') }}</p>
+      <p v-if="minutes >= LONG_MATCH" class="hint long">⏱ {{ t('lineMatch.longHint') }}</p>
+      <p v-else class="hint">{{ state.autopilot ? t('lineMatch.hintAuto') : t('lineMatch.hint') }}</p>
     </div>
 
     <!-- finished: what it was, who pressed it, and the way to object -->
-    <div v-else class="done" :class="{ bad: match.outcome === 'lose' }">
+    <div v-else-if="match" class="done" :class="{ bad: match.outcome === 'lose' }">
       <p class="dt">
         <span class="ok" aria-hidden="true">{{ match.outcome === 'lose' ? '✕' : match.outcome === 'draw' ? '=' : '✓' }}</span>{{ doneTitle }}
       </p>
@@ -181,11 +224,61 @@ const doneLine = computed(() => {
         </template>
       </div>
     </div>
+
+    <!-- queued: who they'll play, and what the courts are doing -->
+    <div v-if="state.next" class="wait">
+      <p class="wk">{{ t('lineMatch.nextTitle') }}<template v-if="state.next.match_no"> · #{{ state.next.match_no }}</template></p>
+      <div class="teams mt-2">
+        <div class="team mine">
+          <small>{{ t('lineMatch.yourTeam') }}</small>
+          <div v-for="p in state.next.mates" :key="p.id" class="p">
+            <PlayerAvatar :name="p.nickname" :avatar-url="p.avatar_url" size="sm" round />{{ p.nickname }}
+          </div>
+        </div>
+        <div class="vs">VS</div>
+        <div class="team">
+          <small>{{ t('lineMatch.opponents') }}</small>
+          <div v-for="p in state.next.opponents" :key="p.id" class="p">
+            <PlayerAvatar :name="p.nickname" :avatar-url="p.avatar_url" size="sm" round />{{ p.nickname }}
+          </div>
+        </div>
+      </div>
+      <ul v-if="state.courts.length" class="pos">
+        <li v-for="c in state.courts" :key="c.court" :class="{ on: c.court === longest, free: !c.started_at }">
+          {{ t('lineMatch.court', { court: c.court }) }} · {{ c.started_at ? `${since(c.started_at)}′` : t('lineMatch.courtFree') }}
+        </li>
+      </ul>
+      <p class="hint">{{ t('lineMatch.nextHint') }}</p>
+    </div>
+
+    <!-- resting: left out of pairings until they switch back -->
+    <div v-if="state.checked_in && !state.ready" class="zz">
+      <p class="text-3xl" aria-hidden="true">😮‍💨</p>
+      <p class="big2">{{ t('lineMatch.resting') }}</p>
+      <p class="by">{{ t('lineMatch.restingFor', { min: since(state.rest_since) }) }}</p>
+      <p v-if="state.next" class="by">{{ t('lineMatch.restingNext') }}</p>
+    </div>
+    <div v-if="state.checked_in" class="rest">
+      <span>
+        {{ t('lineMatch.ready') }}
+        <small class="block text-white/50">{{ t('lineMatch.readyHint') }}</small>
+      </span>
+      <button
+        type="button"
+        role="switch"
+        class="sw"
+        :class="{ off: !state.ready }"
+        :aria-checked="state.ready"
+        :aria-label="t('lineMatch.ready')"
+        :disabled="busy"
+        @click="setReady(!state.ready)"
+      />
+    </div>
     <p v-if="error" class="mt-2 text-sm text-status-error" role="alert">{{ error }}</p>
 
     <!-- once more before it counts: a press can't be taken back by a member -->
     <Teleport to="body">
-      <div v-if="asking && match.status === 'in_progress'" class="scrim" @click.self="asking = null">
+      <div v-if="asking && match && match.status === 'in_progress'" class="scrim" @click.self="asking = null">
         <div class="sheet" role="dialog" aria-modal="true" :aria-label="t('lineMatch.confirmTitle')">
           <h3>{{ t('lineMatch.confirmTitle') }}</h3>
           <p class="big">
@@ -207,6 +300,129 @@ const doneLine = computed(() => {
 </template>
 
 <style scoped>
+.call {
+  border-radius: 20px;
+  padding: 16px 14px;
+  text-align: center;
+  background: linear-gradient(160deg, rgba(127, 240, 180, 0.28), rgba(255, 255, 255, 0.05));
+  border: 1px solid rgba(127, 240, 180, 0.7);
+  box-shadow: 0 0 28px rgba(127, 240, 180, 0.35);
+  animation: glow 1.6s ease-in-out infinite alternate;
+}
+@keyframes glow {
+  to {
+    box-shadow: 0 0 10px rgba(127, 240, 180, 0.15);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .call {
+    animation: none;
+  }
+}
+.call .k {
+  font-family: var(--font-display);
+  letter-spacing: 0.14em;
+  font-size: 12px;
+  color: #7ff0b4;
+}
+.call .cno {
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 44px;
+  line-height: 1.1;
+  margin: 4px 0 2px;
+}
+.call .sm {
+  font-size: 13px;
+  color: rgba(255, 255, 255, 0.75);
+}
+.wait {
+  border-radius: 20px;
+  padding: 13px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 229, 138, 0.45);
+}
+.wk {
+  font-size: 12px;
+  color: #ffe58a;
+  font-family: var(--font-display);
+  letter-spacing: 0.08em;
+}
+.pos {
+  display: flex;
+  gap: 6px;
+  margin-top: 10px;
+}
+.pos li {
+  flex: 1;
+  border-radius: 10px;
+  padding: 6px 2px;
+  text-align: center;
+  font-size: 11.5px;
+  background: rgba(255, 255, 255, 0.06);
+  color: rgba(255, 255, 255, 0.6);
+}
+.pos li.on {
+  background: #ffe58a;
+  color: #2a2000;
+  font-weight: 600;
+}
+.pos li.free {
+  color: #7ff0b4;
+}
+.zz {
+  border-radius: 20px;
+  padding: 14px;
+  text-align: center;
+  background: rgba(140, 160, 255, 0.1);
+  border: 1px solid rgba(160, 175, 255, 0.45);
+}
+.big2 {
+  font-size: 20px;
+  font-weight: 600;
+  margin: 2px 0;
+}
+.rest {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 16px;
+  background: rgba(0, 0, 0, 0.25);
+  font-size: 14px;
+}
+.rest small {
+  font-size: 11.5px;
+}
+.sw {
+  position: relative;
+  flex: none;
+  width: 50px;
+  height: 30px;
+  border-radius: 99px;
+  background: #23b574;
+}
+.sw::after {
+  content: '';
+  position: absolute;
+  top: 3px;
+  left: 23px;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: #fff;
+  transition: left 0.15s;
+}
+.sw.off {
+  background: rgba(255, 255, 255, 0.2);
+}
+.sw.off::after {
+  left: 3px;
+}
+.hint.long {
+  color: #ffc85a;
+}
 .mcard {
   border-radius: 20px;
   padding: 13px;

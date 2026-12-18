@@ -20,17 +20,19 @@ from supabase import Client
 from app.db_utils import rows
 from app.deps import LineMemberDep, SupabaseDep
 from app.models.line_match import (
+    CourtNow,
     EloMove,
     LineMatch,
     LineMatchPlayer,
     LineMatchResultIn,
     LineMatchState,
+    LineReadyIn,
     Outcome,
 )
 from app.models.match import Winner
 from app.models.player import Player
 from app.routers.line import _member
-from app.services import match_result
+from app.services import autopilot, match_result
 
 router = APIRouter(prefix="/api/line/match", tags=["line-match"])
 
@@ -118,7 +120,7 @@ def _card(supabase: Client, match_row: dict[str, Any], player: Player) -> LineMa
 
     completed = match_row["status"] == "completed"
     preview: dict[Outcome, EloMove] | None = None
-    if not completed:
+    if match_row["status"] == "in_progress":
         moves = match_result.preview(supabase, match_row)
         preview = {}
         outcomes: tuple[Outcome, ...] = ("win", "draw", "lose")
@@ -132,8 +134,12 @@ def _card(supabase: Client, match_row: dict[str, Any], player: Player) -> LineMa
         match_id=match_row["id"],
         match_no=match_row.get("match_no"),
         court=match_row.get("court"),
-        status="completed" if completed else "in_progress",
-        started_at=_when(match_row["updated_at"] if not completed else match_row["created_at"]),
+        status=match_row["status"],
+        # in_progress: when it went on court; otherwise when it was paired
+        started_at=_when(
+            match_row["updated_at" if match_row["status"] == "in_progress" else "created_at"]
+        ),
+        autopilot=bool(match_row.get("autopilot")),
         mates=[who(p) for p in mine_ids],
         opponents=[who(p) for p in their_ids],
         preview=preview,
@@ -149,27 +155,83 @@ def _card(supabase: Client, match_row: dict[str, Any], player: Player) -> LineMa
     )
 
 
-def _current(supabase: Client, player: Player) -> dict[str, Any] | None:
-    """Their match on court now, else the one they just finished."""
-    open_ids = [
-        str(s["id"])
-        for s in rows(supabase.table("sessions").select("id").eq("status", "open").execute())
-    ]
-    if not open_ids:
-        return None
-    playing = [
-        m
-        for m in rows(
-            supabase.table("matches_numbered")
-            .select("*")
-            .in_("session_id", open_ids)
-            .eq("status", "in_progress")
-            .execute()
-        )
-        if _side(m, player.id)
-    ]
-    if playing:
-        return max(playing, key=lambda m: str(m["updated_at"]))
+def _state(supabase: Client, player: Player, *, nudge: bool = False) -> LineMatchState:
+    """Everything the LINE home shows about their night on court: the match
+    they're in (or just finished), the one they're queued for, whether
+    they're resting, and what each court is doing."""
+    nights = rows(supabase.table("sessions").select("*").eq("status", "open").execute())
+    if not nights:
+        return LineMatchState()
+    ids = [str(n["id"]) for n in nights]
+    checkin = next(
+        iter(
+            rows(
+                supabase.table("checkins")
+                .select("*")
+                .in_("session_id", ids)
+                .eq("player_id", str(player.id))
+                .is_("checkout_time", "null")
+                .execute()
+            )
+        ),
+        None,
+    )
+    night = next(
+        (n for n in nights if checkin and str(n["id"]) == str(checkin["session_id"])), None
+    )
+    if nudge and night and night.get("auto_courts"):
+        autopilot.nudge(supabase, night["id"])
+
+    active = rows(
+        supabase.table("matches_numbered")
+        .select("*")
+        .in_("session_id", ids)
+        .in_("status", ["in_progress", "queued"])
+        .execute()
+    )
+    playing = [m for m in active if m["status"] == "in_progress" and _side(m, player.id)]
+    current = (
+        max(playing, key=lambda m: str(m["updated_at"]))
+        if playing
+        else _just_finished(supabase, player, ids)
+    )
+    queued = sorted(
+        (m for m in active if m["status"] == "queued" and _side(m, player.id)),
+        key=lambda m: (m.get("match_no") is None, m.get("match_no") or 0),
+    )
+
+    courts: list[CourtNow] = []
+    if night:
+        on_court = {
+            str(m["court"]): m
+            for m in active
+            if m["status"] == "in_progress"
+            and str(m["session_id"]) == str(night["id"])
+            and m.get("court")
+        }
+        names = list(night.get("auto_courts") or []) or sorted(on_court, key=lambda c: (len(c), c))
+        names += [c for c in sorted(on_court, key=lambda c: (len(c), c)) if c not in names]
+        courts = [
+            CourtNow(
+                court=c,
+                started_at=_when(on_court[c]["updated_at"]) if c in on_court else None,
+                match_no=on_court[c].get("match_no") if c in on_court else None,
+                mine=c in on_court and _side(on_court[c], player.id) is not None,
+            )
+            for c in names
+        ]
+    return LineMatchState(
+        match=_card(supabase, current, player) if current else None,
+        next=_card(supabase, queued[0], player) if queued else None,
+        checked_in=checkin is not None,
+        ready=checkin is not None and not checkin.get("paused_at"),
+        rest_since=checkin.get("paused_at") if checkin else None,
+        autopilot=bool(night and night.get("auto_courts")),
+        courts=courts,
+    )
+
+
+def _just_finished(supabase: Client, player: Player, open_ids: list[str]) -> dict[str, Any] | None:
     since = datetime.now(UTC) - DONE_WINDOW
     for m in rows(
         supabase.table("matches_numbered")
@@ -198,9 +260,7 @@ def _load(supabase: Client, match_id: UUID, player: Player) -> dict[str, Any]:
 
 @router.get("", response_model=LineMatchState)
 def my_match(supabase: SupabaseDep, member: LineMemberDep) -> LineMatchState:
-    player = _member(supabase, member)
-    found = _current(supabase, player)
-    return LineMatchState(match=_card(supabase, found, player) if found else None)
+    return _state(supabase, _member(supabase, member), nudge=True)
 
 
 @router.post("/{match_id}/result", response_model=LineMatchState)
@@ -221,7 +281,12 @@ def record_result(
         if exc.status_code == status.HTTP_409_CONFLICT:
             raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=TAKEN) from exc
         raise
-    return LineMatchState(match=_card(supabase, _load(supabase, match_id, player), player))
+    # The court is free: with the autopilot on, the next match goes on it.
+    autopilot.run(supabase, found["session_id"])
+    # Their answer is the match they just recorded, whatever comes next.
+    state = _state(supabase, player)
+    state.match = _card(supabase, _load(supabase, match_id, player), player)
+    return state
 
 
 @router.post("/{match_id}/flag", response_model=LineMatchState)
@@ -235,4 +300,36 @@ def flag_result(match_id: UUID, supabase: SupabaseDep, member: LineMemberDep) ->
     supabase.table("match_result_flags").upsert(
         {"match_id": str(match_id), "player_id": str(player.id)}, on_conflict="match_id,player_id"
     ).execute()
-    return LineMatchState(match=_card(supabase, found, player))
+    state = _state(supabase, player)
+    state.match = _card(supabase, found, player)
+    return state
+
+
+@router.post("/ready", response_model=LineMatchState)
+def set_ready(payload: LineReadyIn, supabase: SupabaseDep, member: LineMemberDep) -> LineMatchState:
+    """ "พร้อมเล่น" off: resting — still checked in and billed as usual, but
+    left out of pairings (the admin's suggestions and the autopilot) until
+    they switch it back on. The same rest the admin can give them."""
+    player = _member(supabase, member)
+    ids = [
+        str(n["id"])
+        for n in rows(supabase.table("sessions").select("id").eq("status", "open").execute())
+    ]
+    changed = (
+        rows(
+            supabase.table("checkins")
+            .update({"paused_at": None if payload.ready else datetime.now(UTC).isoformat()})
+            .in_("session_id", ids)
+            .eq("player_id", str(player.id))
+            .is_("checkout_time", "null")
+            .execute()
+        )
+        if ids
+        else []
+    )
+    if not changed:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="เช็คอินก่อน แล้วค่อยกดพร้อมเล่น")
+    if payload.ready:
+        # back from a rest: a court may have stood empty for want of them
+        autopilot.run(supabase, changed[0]["session_id"])
+    return _state(supabase, player)

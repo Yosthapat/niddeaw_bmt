@@ -6,7 +6,7 @@ from fastapi import APIRouter, HTTPException, status
 from app.db_utils import rows
 from app.deps import AdminDep, SupabaseDep
 from app.models.checkin import Checkin, CheckinCreate, CheckinPause
-from app.services import checkin_service
+from app.services import autopilot, checkin_service
 
 router = APIRouter(prefix="/api/admin/checkins", tags=["admin-checkins"])
 
@@ -70,4 +70,7 @@ def pause(payload: CheckinPause, supabase: SupabaseDep, admin: AdminDep) -> Chec
 @router.post("/resume", response_model=Checkin)
 def resume(payload: CheckinPause, supabase: SupabaseDep, admin: AdminDep) -> Checkin:
     """Back from a rest: in the queue again, as anyone else waiting."""
-    return _set_paused(supabase, payload, None)
+    back = _set_paused(supabase, payload, None)
+    # with the autopilot on, a court may have stood empty for want of them
+    autopilot.run(supabase, payload.session_id)
+    return back

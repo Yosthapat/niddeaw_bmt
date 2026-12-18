@@ -21,6 +21,17 @@ export interface QueueEntry {
   status: MatchStatus
   court: string | null
   match_no: number | null
+  /** Started or paired by the autopilot: the 🤖 tag. */
+  autopilot?: boolean
+  /** in_progress only: when it went on court. */
+  started_at?: string | null
+}
+
+/** Mirrors backend AutopilotState. courts null: off. */
+export interface AutopilotState {
+  courts: string[] | null
+  lookahead: number
+  suggested_courts: string[]
 }
 
 export interface WaitingEntry {
