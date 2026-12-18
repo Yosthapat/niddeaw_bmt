@@ -426,3 +426,49 @@ export function uploadCourtIdPhoto(token: string, slot: GearSlot, file: File): P
 export function clearCourtIdPhoto(token: string, slot: GearSlot): Promise<MyCourtId> {
   return request(`/api/line/pass/court-id/photo/${slot}`, { ...auth(token), method: 'DELETE' })
 }
+
+// --- their own match: record the result from LINE ---------------------------
+
+export type MatchOutcome = 'win' | 'draw' | 'lose'
+
+export interface LineMatchPlayer {
+  id: string
+  nickname: string
+  avatar_url: string | null
+}
+
+export interface LineMatch {
+  match_id: string
+  match_no: number | null
+  court: string | null
+  status: 'in_progress' | 'completed'
+  started_at: string
+  /** Their own side, them first. */
+  mates: LineMatchPlayer[]
+  opponents: LineMatchPlayer[]
+  /** in_progress: what each button would move their side and the other by. */
+  preview: Record<MatchOutcome, { mine: number; theirs: number }> | null
+  /** completed: how it went for their side. */
+  outcome: MatchOutcome | null
+  my_delta: number | null
+  my_elo: number
+  reported_by_name: string | null
+  reported_by_me: boolean
+  reported_at: string | null
+  flagged_by_me: boolean
+}
+
+/** Their match on court now, or the one they just finished; null for neither. */
+export function getMyMatch(token: string): Promise<{ match: LineMatch | null }> {
+  return request('/api/line/match', auth(token))
+}
+
+/** The first press in the match counts, at once. A late one gets a 409. */
+export function recordMyMatch(token: string, matchId: string, outcome: MatchOutcome): Promise<{ match: LineMatch | null }> {
+  return request(`/api/line/match/${matchId}/result`, { ...auth(token), method: 'POST', body: JSON.stringify({ outcome }) })
+}
+
+/** "ผลไม่ถูก": tells the admin; the result stays until they correct it. */
+export function flagMyMatch(token: string, matchId: string): Promise<{ match: LineMatch | null }> {
+  return request(`/api/line/match/${matchId}/flag`, { ...auth(token), method: 'POST' })
+}

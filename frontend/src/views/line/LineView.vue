@@ -30,6 +30,7 @@ import LineBadges from '@/components/line/LineBadges.vue'
 import LinePass from '@/components/line/LinePass.vue'
 import LineLicense from '@/components/line/LineLicense.vue'
 import LineTournament from '@/components/line/LineTournament.vue'
+import LineMatchCard from '@/components/line/LineMatchCard.vue'
 import LineBadgeCelebrate from '@/components/line/LineBadgeCelebrate.vue'
 import LineCardCelebrate from '@/components/line/LineCardCelebrate.vue'
 import PlayerShopOrders from '@/components/shop/PlayerShopOrders.vue'
@@ -392,6 +393,8 @@ onUnmounted(() => {
 
         <!-- linked: who they are, and what's coming -->
         <section v-else-if="me.player" class="world-card flex flex-col items-center gap-3 p-6 text-center">
+          <!-- on court: record the result from here; nothing when they aren't -->
+          <LineMatchCard :token="token" class="mb-2" />
           <p v-if="justLinked" class="linked-now" role="status">
             <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>
             {{ t('line.linkedNow') }}

@@ -35,6 +35,7 @@ AUTO: dict[str, dict[str, Callable[[], Any]]] = {
     "sessions": {"id": lambda: str(uuid.uuid4()), "created_at": _now},
     "checkins": {"id": lambda: str(uuid.uuid4()), "checkin_time": _now},
     "matches": {"id": lambda: str(uuid.uuid4()), "created_at": _now, "updated_at": _now},
+    "match_result_flags": {"created_at": _now},
     "billings": {"id": lambda: str(uuid.uuid4()), "updated_at": _now},
     "expenses": {"id": lambda: str(uuid.uuid4()), "created_at": _now},
     "other_income": {"id": lambda: str(uuid.uuid4()), "created_at": _now},
@@ -79,6 +80,7 @@ DEFAULTS: dict[str, Row] = {
     "matches": {
         "sets": None, "winner": None, "status": "in_progress", "court": None,
         "elo_delta_team1": None, "elo_delta_team2": None,
+        "reported_by": None, "reported_at": None,
     },
     "billings": {"amount_adjusted": None, "paid_status": "unpaid", "promptpay_ref": None,
                  "slip_url": None, "slip_sent_at": None, "slip_rejected_at": None,

@@ -12,6 +12,7 @@ import { usePolling } from '@/composables/usePolling'
 import type {
   Match,
   MatchmakingQueueResponse,
+  MatchResultFlag,
   MatchWinner,
   PairingSuggestion,
   QueueEntry,
@@ -25,7 +26,7 @@ import { apiErrorMessage } from '@/api/errors'
 import CreditCardMark from '@/components/credit/CreditCardMark.vue'
 import TeamNames from '@/components/players/TeamNames.vue'
 
-const { t } = useI18n()
+const { t, locale } = useI18n()
 const { confirm } = useConfirmDialog()
 const sessionsStore = useSessionsStore()
 const playersStore = usePlayersStore()
@@ -122,6 +123,16 @@ function avatarOf(playerId: string): string | undefined {
 // log, four taps away, which is also where it was noticed in the first
 // place. Fetched alongside the queue so it stays current as results land.
 const playedMatches = ref<Match[]>([])
+// Members' "ผลไม่ถูก" from LINE: a red tag on the row until the admin
+// corrects the result or marks it as right.
+const resultFlags = ref<MatchResultFlag[]>([])
+const flagsOf = (matchId: string): MatchResultFlag[] => resultFlags.value.filter((f) => f.match_id === matchId)
+const clockOf = (iso: string): string =>
+  new Date(iso).toLocaleTimeString(locale.value === 'th' ? 'th-TH' : 'en-GB', {
+    hour: '2-digit',
+    minute: '2-digit',
+    timeZone: 'Asia/Bangkok',
+  })
 
 // Collapsed to its heading by default, and the choice is remembered — the
 // same idiom as the home page's club tally, and as the locale preference:
@@ -148,8 +159,24 @@ function toggleFix(matchId: string): void {
   fixingId.value = fixingId.value === matchId ? null : matchId
 }
 
+async function dismissFlags(match: Match): Promise<void> {
+  savingFix.value = true
+  fixError.value = null
+  try {
+    await adminApi.dismissResultFlags(match.id)
+    resultFlags.value = resultFlags.value.filter((f) => f.match_id !== match.id)
+    fixingId.value = null
+  } catch (e) {
+    fixError.value = apiErrorMessage(e, t('matchRecord.editFailed'))
+  } finally {
+    savingFix.value = false
+  }
+}
+
 async function fixResult(match: Match, winner: MatchWinner): Promise<void> {
   if (match.winner === winner) {
+    // Pressing the result it already has confirms it: any report goes.
+    if (flagsOf(match.id).length) return dismissFlags(match)
     fixingId.value = null
     return
   }
@@ -158,6 +185,8 @@ async function fixResult(match: Match, winner: MatchWinner): Promise<void> {
   try {
     const updated = await adminApi.editMatchResult(match.id, winner)
     playedMatches.value = playedMatches.value.map((m) => (m.id === updated.id ? updated : m))
+    // the correction answers any report on it (the backend clears them too)
+    resultFlags.value = resultFlags.value.filter((f) => f.match_id !== match.id)
     fixingId.value = null
     // The ratings moved, so every screen reading them is now stale.
     await Promise.all([playersStore.refresh(), refreshQueue()])
@@ -172,18 +201,21 @@ async function refreshQueue(): Promise<void> {
   if (!sessionsStore.currentSessionId) {
     queue.value = null
     playedMatches.value = []
+    resultFlags.value = []
     queueError.value = null
     return
   }
   try {
     const sessionId = sessionsStore.currentSessionId
-    const [nextQueue, played] = await Promise.all([
+    const [nextQueue, played, flags] = await Promise.all([
       adminApi.getMatchmakingQueue(sessionId),
       // A quiet failure here costs the finished list, not the queue the
       // admin is actually working in.
       getMatches({ sessionId, limit: 50 }).catch(() => playedMatches.value),
+      adminApi.getResultFlags(sessionId).catch(() => resultFlags.value),
     ])
     playedMatches.value = played
+    resultFlags.value = flags
     queue.value = nextQueue
     now.value = Date.now()
     queueError.value = null
@@ -892,6 +924,7 @@ const pollControls = usePolling(refreshQueue, 7000)
             <path d="m9 6 6 6-6 6" />
           </svg>
           {{ t('matchmaking.playedToday') }} ({{ playedMatches.length }})
+          <span v-if="resultFlags.length" class="flag-tag">{{ t('matchmaking.flagsWaiting', { n: resultFlags.length }) }}</span>
         </button>
         <ul v-show="playedOpen" class="mt-2 space-y-2">
           <li v-for="m in playedMatches" :key="m.id">
@@ -923,6 +956,15 @@ const pollControls = usePolling(refreshQueue, 7000)
                 {{ t('matchmaking.fixResult') }}
               </span>
             </button>
+            <!-- who recorded it from LINE, and whether a player says it's wrong -->
+            <div v-if="m.reported_by || flagsOf(m.id).length" class="mt-1 flex flex-wrap gap-1.5 px-1">
+              <span v-if="m.reported_by" class="line-tag">
+                {{ t('matchmaking.reportedBy', { name: nameOf(m.reported_by), time: m.reported_at ? clockOf(m.reported_at) : '' }) }}
+              </span>
+              <span v-if="flagsOf(m.id).length" class="flag-tag">
+                {{ t('matchmaking.flaggedBy', { names: flagsOf(m.id).map((f) => nameOf(f.player_id)).join(', ') }) }}
+              </span>
+            </div>
 
             <div
               v-if="fixingId === m.id"
@@ -953,6 +995,15 @@ const pollControls = usePolling(refreshQueue, 7000)
                   </span>
                 </button>
               </div>
+              <button
+                v-if="flagsOf(m.id).length"
+                type="button"
+                :disabled="savingFix"
+                class="tap mt-2 w-full rounded-full border border-white/15 px-3 text-xs text-white/70 hover:border-white/40 disabled:opacity-50"
+                @click="dismissFlags(m)"
+              >
+                {{ t('matchmaking.dismissFlags') }}
+              </button>
               <p v-if="savingFix" class="mt-2 text-xs text-white/50">{{ t('common.saving') }}</p>
               <p v-if="fixError" class="mt-2 text-xs text-status-error">{{ fixError }}</p>
             </div>
@@ -1294,6 +1345,26 @@ const pollControls = usePolling(refreshQueue, 7000)
 </template>
 
 <style scoped>
+.line-tag,
+.flag-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  border-radius: 99px;
+  padding: 1px 8px;
+  font-size: 11px;
+  line-height: 1.6;
+}
+.line-tag {
+  background: rgba(127, 240, 180, 0.1);
+  border: 1px solid rgba(127, 240, 180, 0.35);
+  color: #7ff0b4;
+}
+.flag-tag {
+  background: rgba(255, 92, 122, 0.12);
+  border: 1px solid rgba(255, 92, 122, 0.45);
+  color: #ff8fa3;
+}
 /* swapping: the picked player glows gold; who it can go to rings faintly */
 .swap-pick {
   border-radius: 999px;

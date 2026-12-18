@@ -26,6 +26,7 @@ import type {
   Match,
   MatchmakingQueueResponse,
   MatchmakingSuggestionResponse,
+  MatchResultFlag,
   MatchWinner,
   MonthlyExpenseSummary,
   OtherIncome,
@@ -198,6 +199,16 @@ export async function editMatchResult(matchId: string, winner: MatchWinner): Pro
     method: 'PATCH',
     body: JSON.stringify({ winner }),
   })
+}
+
+/** Tonight's "ผลไม่ถูก" flags from members, for the ⚑ tag on the played list. */
+export async function getResultFlags(sessionId: string): Promise<MatchResultFlag[]> {
+  return request(`/api/admin/matchmaking/result-flags?session_id=${sessionId}`)
+}
+
+/** The result stands as recorded: the flags go, the result and ELO stay. */
+export async function dismissResultFlags(matchId: string): Promise<void> {
+  await request(`/api/admin/matchmaking/matches/${matchId}/result-flags`, { method: 'DELETE' })
 }
 
 export async function cancelMatch(matchId: string): Promise<void> {
