@@ -45,6 +45,19 @@ class Match(BaseModel):
     # table and so has no rank to report; every list the UI numbers is read
     # through the view.
     match_no: int | None = None
+    # The member who recorded the result in LINE, and when; None for a
+    # result the admin recorded (db/migrations/0056).
+    reported_by: UUID | None = None
+    reported_at: datetime | None = None
+
+
+class MatchResultFlag(BaseModel):
+    """A player in the match told the admin its recorded result is wrong.
+    Only a flag: the result and ELO stay until the admin corrects them."""
+
+    match_id: UUID
+    player_id: UUID
+    created_at: datetime
 
 
 class MatchCount(BaseModel):

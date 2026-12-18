@@ -26,6 +26,7 @@ _ROUTE_LABELS: list[tuple[str, str, re.Pattern[str]]] = [
     ("POST", "เริ่มแข่ง", re.compile(r"^/api/admin/matchmaking/matches/[^/]+/start$")),
     ("POST", "บันทึกผลแมตช์", re.compile(r"^/api/admin/matchmaking/matches/[^/]+/result$")),
     ("PATCH", "แก้ผลแมตช์", re.compile(r"^/api/admin/matchmaking/matches/[^/]+/result$")),
+    ("DELETE", "ปิดแจ้งผลผิด", re.compile(r"^/api/admin/matchmaking/matches/[^/]+/result-flags$")),
     ("POST", "ปิดยอด session", re.compile(r"^/api/admin/billing/close-session/[^/]+$")),
     ("POST", "เพิ่มบิลผู้เล่น", re.compile(r"^/api/admin/billing/player/[^/]+/[^/]+$")),
     ("PATCH", "ปรับยอดบิล", re.compile(r"^/api/admin/billing/[^/]+/adjust$")),

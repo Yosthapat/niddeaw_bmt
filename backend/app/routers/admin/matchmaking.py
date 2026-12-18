@@ -1,4 +1,3 @@
-from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
 from typing import Any
 from uuid import UUID
@@ -8,7 +7,7 @@ from supabase import Client
 
 from app.db_utils import rows
 from app.deps import AdminDep, SupabaseDep
-from app.models.match import TEAM_SIZE_BY_TYPE, Match, MatchResultSubmit, Winner
+from app.models.match import TEAM_SIZE_BY_TYPE, Match, MatchResultFlag, MatchResultSubmit, Winner
 from app.models.matchmaking import (
     LockedPair,
     LockedPairCreate,
@@ -19,7 +18,13 @@ from app.models.matchmaking import (
     MatchmakingSuggestionResponse,
     MatchmakingSwapRequest,
 )
-from app.services import elo_service, matchmaking_service, queue_service, record_service
+from app.services import (
+    elo_service,
+    match_result,
+    matchmaking_service,
+    queue_service,
+    record_service,
+)
 from app.services.session_state import ensure_session_open
 
 router = APIRouter(prefix="/api/admin/matchmaking", tags=["admin-matchmaking"])
@@ -388,55 +393,10 @@ def start_match(match_id: UUID, supabase: SupabaseDep, admin: AdminDep) -> Match
     return Match.model_validate(rows(updated)[0])
 
 
-def _player_stats(supabase: Client, player_ids: list[UUID]) -> dict[UUID, elo_service.PlayerStatRow]:
-    result = (
-        supabase.table("players")
-        .select("id, elo_score, games, wins, draws, losses")
-        .in_("id", [str(pid) for pid in player_ids])
-        .execute()
-    )
-    return {
-        UUID(row["id"]): {
-            "elo_score": row["elo_score"],
-            "games": row["games"],
-            "wins": row["wins"],
-            "draws": row["draws"],
-            "losses": row["losses"],
-        }
-        for row in rows(result)
-    }
-
-
-def _write_player_stats(supabase: Client, stats: dict[UUID, elo_service.PlayerStatRow]) -> None:
-    """One update per player, each to a different row — fully independent, so
-    run them concurrently instead of paying for N sequential Supabase
-    round-trips on every match result (up to 4 for a doubles match)."""
-    if not stats:
-        return
-
-    def write(pid: UUID, row: elo_service.PlayerStatRow) -> None:
-        supabase.table("players").update(
-            {
-                "elo_score": row["elo_score"],
-                "elo_level": elo_service.get_tier(row["elo_score"]),
-                "games": row["games"],
-                "wins": row["wins"],
-                "draws": row["draws"],
-                "losses": row["losses"],
-            }
-        ).eq("id", str(pid)).execute()
-
-    with ThreadPoolExecutor(max_workers=len(stats)) as pool:
-        futures = [pool.submit(write, pid, row) for pid, row in stats.items()]
-        for future in futures:
-            future.result()
-
-
-def _team_ids(match_row: dict[str, Any]) -> tuple[list[UUID], list[UUID]]:
-    return (
-        [UUID(pid) for pid in match_row["team1_player_ids"]],
-        [UUID(pid) for pid in match_row["team2_player_ids"]],
-    )
+# Shared with a member's press in LINE (app/routers/line_match.py).
+_player_stats = match_result.player_stats
+_write_player_stats = match_result.write_player_stats
+_team_ids = match_result.team_ids
 
 
 def _load_match(supabase: Client, match_id: UUID) -> dict[str, Any]:
@@ -467,16 +427,6 @@ def _save_result(
     return Match.model_validate(rows(updated)[0])
 
 
-def _store_deltas(supabase: Client, match_id: UUID, delta_team1: int, delta_team2: int) -> Match:
-    updated = (
-        supabase.table("matches")
-        .update({"elo_delta_team1": delta_team1, "elo_delta_team2": delta_team2})
-        .eq("id", str(match_id))
-        .execute()
-    )
-    return Match.model_validate(rows(updated)[0])
-
-
 @router.post("/matches/{match_id}/result", response_model=Match)
 def submit_result(
     match_id: UUID, payload: MatchResultSubmit, supabase: SupabaseDep, admin: AdminDep
@@ -490,56 +440,10 @@ def submit_result(
     # the result screen before pressing "เริ่มแข่ง". A result recorded for
     # the wrong team is corrected with PATCH below, never by sending this
     # a second time.
-    if match_row["status"] == "completed":
-        raise HTTPException(
-            status_code=status.HTTP_409_CONFLICT,
-            detail="แมตช์นี้บันทึกผลไปแล้ว",
-        )
-
-    # Claim the match before touching anybody's record, and let the database
-    # decide who claimed it: the update only matches a row that is not
-    # completed yet, so of two requests exactly one gets a row back.
     #
-    # The order is the point. Writing the stats first and the status second
-    # left a gap — a dropped connection between them, or a Supabase hiccup,
-    # and the players kept the night's games while the match stayed
-    # in_progress. The admin presses บันทึกผล again, the status guard above
-    # sees a match that is not completed, and the same four players are
-    # counted twice for one match. That is a profile reading ten games off
-    # seven, with nothing in the match history to explain it.
-    #
-    # Claiming first cannot do that. If the stats write then fails, the
-    # match is completed with nobody counted — an under-count, which the
-    # stats audit lists and repairs, rather than an over-count that looks
-    # like real play.
-    claimed = (
-        supabase.table("matches")
-        .update(
-            {
-                "winner": payload.winner,
-                "status": "completed",
-                "updated_at": datetime.now(timezone.utc).isoformat(),
-            }
-        )
-        .eq("id", str(match_id))
-        .neq("status", "completed")
-        .execute()
-    )
-    if not rows(claimed):
-        raise HTTPException(
-            status_code=status.HTTP_409_CONFLICT,
-            detail="แมตช์นี้บันทึกผลไปแล้ว",
-        )
-    record_service.invalidate()
-
-    team1_ids, team2_ids = _team_ids(match_row)
-    updated_stats, delta_team1, delta_team2 = elo_service.apply_match_result(
-        _player_stats(supabase, team1_ids + team2_ids), team1_ids, team2_ids, payload.winner
-    )
-    _write_player_stats(supabase, updated_stats)
-    # The deltas are what a correction later reverses by, so they are stored
-    # once the move they describe has actually been made.
-    return _store_deltas(supabase, match_id, delta_team1, delta_team2)
+    # The claim-then-apply order and the 409 for a second press live in
+    # match_result.record, shared with members recording in LINE.
+    return Match.model_validate(match_result.record(supabase, match_row, payload.winner))
 
 
 @router.patch("/matches/{match_id}/result", response_model=Match)
@@ -575,6 +479,10 @@ def edit_result(
             status_code=status.HTTP_409_CONFLICT,
             detail="แมตช์นี้บันทึกไว้ก่อนระบบเก็บค่า ELO แก้ผลย้อนหลังไม่ได้",
         )
+    # Either way the admin has now looked at it: a member's "ผลไม่ถูก"
+    # flag is answered by the correction, or by confirming the result as it
+    # stands (pressing the current one).
+    match_result.clear_flags(supabase, match_id)
     if match_row["winner"] == payload.winner:
         return Match.model_validate(match_row)
 
@@ -596,3 +504,37 @@ def edit_result(
     saved = _save_result(supabase, match_id, payload.winner, delta_team1, delta_team2)
     record_service.invalidate()
     return saved
+
+
+@router.get("/result-flags", response_model=list[MatchResultFlag])
+def result_flags(session_id: UUID, supabase: SupabaseDep, admin: AdminDep) -> list[MatchResultFlag]:
+    """The night's "ผลไม่ถูก" flags from members, for the ⚑ tag on the
+    played list. Empty on a database without 0056 rather than an error, so
+    the matchmaking page's poll never breaks on it."""
+    try:
+        played = rows(
+            supabase.table("matches")
+            .select("id")
+            .eq("session_id", str(session_id))
+            .eq("status", "completed")
+            .execute()
+        )
+        if not played:
+            return []
+        found = rows(
+            supabase.table("match_result_flags")
+            .select("*")
+            .in_("match_id", [str(m["id"]) for m in played])
+            .execute()
+        )
+    except Exception:  # noqa: BLE001 - see docstring
+        return []
+    return [MatchResultFlag.model_validate(f) for f in sorted(found, key=lambda f: str(f["created_at"]))]
+
+
+@router.delete("/matches/{match_id}/result-flags", status_code=status.HTTP_204_NO_CONTENT)
+def dismiss_result_flags(match_id: UUID, supabase: SupabaseDep, admin: AdminDep) -> None:
+    """The admin checked and the result stands: the flags go, the result and
+    ELO stay exactly as they were."""
+    _load_match(supabase, match_id)
+    match_result.clear_flags(supabase, match_id)

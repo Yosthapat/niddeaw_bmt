@@ -7,7 +7,7 @@ from app.middleware.activity_log import AdminActivityLogMiddleware
 from app.middleware.body_limit import BodyLimitMiddleware
 from app.middleware.tournament_cache import TournamentCacheMiddleware
 from app.middleware.unhandled_errors import UnhandledErrorsMiddleware
-from app.routers import line, line_credit, line_pass, line_tournament, quests
+from app.routers import line, line_credit, line_match, line_pass, line_tournament, quests
 from app.routers.admin import achievements_admin as admin_achievements
 from app.routers.admin import activity_log as admin_activity_log
 from app.routers.admin import auth as admin_auth
@@ -85,6 +85,7 @@ app.include_router(tournament.router)
 app.include_router(line.router)
 app.include_router(line_credit.router)
 app.include_router(line_pass.router)
+app.include_router(line_match.router)
 app.include_router(line_tournament.router)
 app.include_router(quests.public)
 app.include_router(quests.line)

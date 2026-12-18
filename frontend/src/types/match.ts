@@ -27,6 +27,17 @@ export interface Match {
   elo_team2?: number | null
   created_at: string
   updated_at: string
+  /** The member who recorded the result in LINE, and when; null when the admin did. */
+  reported_by?: string | null
+  reported_at?: string | null
+}
+
+/** A player in the match told the admin its result is wrong (LINE ⚑).
+ *  Mirrors backend app/models/match.py MatchResultFlag. */
+export interface MatchResultFlag {
+  match_id: string
+  player_id: string
+  created_at: string
 }
 
 /** Mirrors backend app/models/match.py MatchCount. */
